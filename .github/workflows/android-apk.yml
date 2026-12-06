@@ -13,6 +13,9 @@ on:
         required: false
         default: ""
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     name: Assemble debug APK
@@ -54,10 +57,44 @@ jobs:
             --no-daemon \
             --stacktrace
 
-      - name: Upload APK artifact
+      - name: Prepare single APK file
+        run: |
+          set -e
+          SRC=$(ls android/app/build/outputs/apk/debug/*.apk | head -n 1)
+          mkdir -p dist
+          cp "$SRC" dist/Wonder-Navigation.apk
+          ls -lh dist/Wonder-Navigation.apk
+
+      # GitHub wraps Action downloads in a zip — we put ONLY the .apk inside
+      - name: Upload APK only
         uses: actions/upload-artifact@v4
         with:
-          name: Wonder-Navigation-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: Wonder-Navigation-apk
+          path: dist/Wonder-Navigation.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
+          compression-level: 0
+
+      # Direct .apk (no zip) via Releases page
+      - name: Publish APK on Releases
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: Wonder Navigation APK (latest)
+          body: |
+            **Wonder Navigation** — debug APK
+
+            Download **Wonder-Navigation.apk** below (direct file, not a zip).
+
+            1. Enable install from unknown sources if needed
+            2. Install the APK
+            3. Allow Location when the app asks
+
+            Map tiles, search, and routing need internet.
+          files: dist/Wonder-Navigation.apk
+          draft: false
+          prerelease: true
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
