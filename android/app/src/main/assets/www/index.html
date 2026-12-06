@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#05070a"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <title>Wonder Navigation</title>
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"/>
+<link rel="stylesheet" href="maplibre-gl.css"/>
 <link rel="stylesheet" href="app.css"/>
 </head>
 <body class="night">
@@ -29,7 +29,7 @@
   <div class="title">WONDER NAVIGATION</div>
   <div class="sub">FIND YOUR WAY</div>
 </div>
-<div id="map"></div>
+<div id="map"></div><div id="map-vignette" aria-hidden="true"></div>
 <div id="map-loading">Loading map…</div>
 <div id="vignette"></div>
 <div id="hud">
@@ -79,54 +79,46 @@
         <div class="needle" id="needle"></div>
         <span>N</span>
       </div>
-      <div class="limit glass" id="limit" title="Speed context">—</div>
     </div>
-    <div class="panel routebar glass" id="routebar">
-      <div>
-        <div class="eta" id="eta"></div>
-        <div class="sum" id="routeSum"></div>
-      </div>
-      <div class="route-actions">
-        <button type="button" class="btn btn-ghost" id="btnOverview">Overview</button>
-        <button type="button" class="btn btn-danger" id="btnEnd">End</button>
-      </div>
-    </div>
-    <div class="cats" id="cats">
-      <button type="button" data-q="restaurant">🍽 Food</button>
-      <button type="button" data-q="cafe">☕ Cafe</button>
-      <button type="button" data-q="fuel">⛽ Fuel</button>
-      <button type="button" data-q="parking">🅿 Parking</button>
-      <button type="button" data-q="supermarket">🛒 Shop</button>
-      <button type="button" data-q="hospital">🏥 Hospital</button>
-      <button type="button" data-q="pharmacy">💊 Pharmacy</button>
-      <button type="button" data-q="hotel">🛏 Stay</button>
-      <button type="button" data-q="atm">🏧 ATM</button>
-      <button type="button" data-q="tourism">📍 Sights</button>
-    </div>
-    <form class="search" id="form">
-      <input id="q" type="search" placeholder="Search places, businesses, addresses…" enterkeyhint="search" autocomplete="off"/>
-      <button type="button" id="btnClear" class="clear" hidden>×</button>
-    </form>
-    <div class="panel sheet glass" id="hits"></div>
-    <div class="panel sheet glass" id="routes"></div>
-    <div class="status" id="status"></div>
   </div>
 </div>
-<div id="overlay" class="show">
-  <div class="panel tutor glass" id="tutor"></div>
-</div>
-<div class="panel settings glass" id="settings">
-  <div class="settings-head">
-    <h2>Settings</h2>
-    <button type="button" class="btn btn-ghost" id="btnCloseSettings">Done</button>
+<div class="panel routebar glass" id="routebar">
+  <div class="eta" id="eta">—</div>
+  <div class="sum" id="routeSum"></div>
+  <div class="acts">
+    <button type="button" id="btnOverview">Overview</button>
+    <button type="button" class="end" id="btnEnd">End</button>
   </div>
+</div>
+<div class="bottom">
+  <div class="panel glass" id="hits"></div>
+  <div class="panel glass" id="routes"></div>
+  <div class="cats" id="cats">
+    <button type="button" data-q="restaurant">Food</button>
+    <button type="button" data-q="cafe">Cafe</button>
+    <button type="button" data-q="fuel">Fuel</button>
+    <button type="button" data-q="parking">Parking</button>
+    <button type="button" data-q="shop">Shop</button>
+    <button type="button" data-q="hospital">Hospital</button>
+  </div>
+  <form class="panel search glass" id="form" autocomplete="off">
+    <input id="q" type="search" placeholder="Search places, businesses, addresses…" enterkeyhint="search"/>
+    <button type="button" class="clr" id="btnClear" hidden>×</button>
+    <button type="submit" class="go" aria-label="Search">→</button>
+  </form>
+  <div id="status"></div>
+</div>
+<div id="overlay" class="show"><div class="panel glass" id="tutor"></div></div>
+<div id="settings">
+  <div class="sheet">
+  <h2>Settings</h2>
   <div class="field">
-    <label>Map style (GTA night / day)</label>
+    <label>Map style</label>
     <select id="mapStyle">
-      <option value="dark">Night Drive (default)</option>
-      <option value="fiord">Deep Night</option>
+      <option value="dark">Night Drive (reliable)</option>
+      <option value="night">GTA Night (no labels)</option>
+      <option value="vector">Vector 3D (needs good net)</option>
       <option value="liberty">Day Streets</option>
-      <option value="positron">Minimal Light</option>
       <option value="bright">Classic Bright</option>
     </select>
   </div>
@@ -186,6 +178,8 @@
   <div class="field">
     <button type="button" class="btn btn-ghost" id="btnClearFavs" style="width:100%">Clear recent & favourites</button>
   </div>
+  <button type="button" class="btn btn-accent close" id="btnCloseSettings">Done</button>
+  </div>
 </div>
 <div class="panel detail glass" id="detail">
   <button type="button" class="close-x" id="btnCloseDetail">×</button>
@@ -198,8 +192,8 @@
     <button type="button" class="btn btn-ghost" id="btnFav">★ Save</button>
   </div>
 </div>
-<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"
+<script src="maplibre-gl.js"
   onload="var s=document.createElement('script');s.src='app.js';document.body.appendChild(s);"
-  onerror="window.__wnKillSplash&&window.__wnKillSplash();var e=document.getElementById('status');if(e)e.textContent='Map library failed to load — check internet';"></script>
+  onerror="window.__wnKillSplash&&window.__wnKillSplash();var e=document.getElementById('status');if(e)e.textContent='Map library failed to load';"></script>
 </body>
 </html>
