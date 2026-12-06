@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       server_url:
-        description: "HTTPS URL the WebView loads (your deployed Wonder Navigation site)"
-        required: true
-        default: "https://example.invalid/wonder-navigation/"
+        description: "Optional remote HTTPS URL. Leave empty to use the map UI embedded in the APK."
+        required: false
+        default: ""
 
 jobs:
   apk:
@@ -33,16 +33,10 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Ensure Android platform 35
+      - name: Ensure Android platform
         run: |
           set -e
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls "$ANDROID_HOME" || true
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)
-          fi
-          echo "sdkmanager=$SDKMANAGER"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" || \
             "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
@@ -50,11 +44,7 @@ jobs:
       - name: Resolve server URL
         id: url
         run: |
-          if [ -n "${{ github.event.inputs.server_url }}" ]; then
-            echo "value=${{ github.event.inputs.server_url }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "value=https://example.invalid/wonder-navigation/" >> "$GITHUB_OUTPUT"
-          fi
+          echo "value=${{ github.event.inputs.server_url }}" >> "$GITHUB_OUTPUT"
 
       - name: Assemble debug APK
         working-directory: android

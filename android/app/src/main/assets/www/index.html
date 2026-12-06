@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0e11" />
+  <title>Wonder Navigation</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <div id="map"></div>
+  <div id="hud">
+    <header class="chip-bar">
+      <div class="chip brand">
+        <div class="chip-title">WONDER NAVIGATION</div>
+        <div id="place-label" class="chip-sub">Finding location…</div>
+        <div id="weather-label" class="chip-meta"></div>
+      </div>
+      <div class="side-tools">
+        <button type="button" id="btn-locate" title="My location" aria-label="My location">◎</button>
+        <button type="button" id="btn-north" title="North up" aria-label="North up">N</button>
+        <button type="button" id="btn-follow" title="Follow" aria-label="Follow" class="on">⌖</button>
+      </div>
+    </header>
+
+    <div id="maneuver" class="maneuver hidden">
+      <div id="maneuver-icon">→</div>
+      <div>
+        <div id="maneuver-dist" class="maneuver-dist"></div>
+        <div id="maneuver-text" class="maneuver-text"></div>
+      </div>
+    </div>
+
+    <div class="speed-row">
+      <div class="speed-box">
+        <div id="speed-val">0</div>
+        <div class="speed-unit">km/h</div>
+      </div>
+      <div class="limit-ring" title="No posted limit from router">
+        <span>—</span>
+      </div>
+    </div>
+
+    <div id="route-bar" class="route-bar hidden">
+      <div>
+        <div id="eta-label" class="eta"></div>
+        <div id="route-summary" class="route-sum"></div>
+      </div>
+      <button type="button" id="btn-end" class="btn-danger">End</button>
+    </div>
+
+    <form id="search-form" class="search-form" autocomplete="off">
+      <input id="search-input" type="search" placeholder="Search any place on Earth" enterkeyhint="search" />
+    </form>
+    <div id="hits" class="hits hidden"></div>
+    <div id="routes" class="routes hidden"></div>
+    <div id="status" class="status"></div>
+  </div>
+  <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -11,11 +11,10 @@ android {
         applicationId = "com.wonder.navigation"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
-        // Override in CI with -PserverUrl=https://your-host
-        val serverUrl = project.findProperty("serverUrl") as String?
-            ?: "https://example.invalid/wonder-navigation/"
+        versionCode = 2
+        versionName = "1.1.0"
+        // Empty = load embedded map UI from assets. Optional remote override via -PserverUrl=
+        val serverUrl = project.findProperty("serverUrl") as String? ?: ""
         buildConfigField("String", "SERVER_URL", "\"${serverUrl.replace("\"", "\\\"")}\"")
     }
 
@@ -25,7 +24,6 @@ android {
         }
         release {
             isMinifyEnabled = false
-            // No release keystore: CI ships the debug APK artifact.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
