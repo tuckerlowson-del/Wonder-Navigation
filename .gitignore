@@ -1,0 +1,15 @@
+node_modules/
+.vercel/
+dist/
+.output/
+*.log
+.env
+.env.*
+.DS_Store
+coverage/
+*.tsbuildinfo
+.grok/
+screenshots/
+*.keystore
+*.jks
+local.properties

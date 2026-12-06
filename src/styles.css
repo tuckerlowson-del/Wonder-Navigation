@@ -1,0 +1,145 @@
+@import url("https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0c0e11;
+  --color-surface: #171b21;
+  --color-fg: #f3f1ec;
+  --color-muted: #9aa3ad;
+  --color-subtle: #6d7680;
+  --color-primary: #e7e4dc;
+  --color-primary-fg: #14171b;
+  --color-danger: #d85a4c;
+  --color-on-danger: #fff6f4;
+  --color-info: #8eb4d4;
+  --color-building: #2a313a;
+  --color-route: #c5d4e4;
+  --color-border: #2c333c;
+  --font-sans: "Familjen Grotesk", "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+}
+
+:root[data-theme="light"] {
+  --color-bg: #f3f1ec;
+  --color-surface: #fffcf8;
+  --color-fg: #16181c;
+  --color-muted: #5c656e;
+  --color-subtle: #7a838c;
+  --color-primary: #1c232c;
+  --color-primary-fg: #f6f4ef;
+  --color-danger: #b84338;
+  --color-on-danger: #fff6f4;
+  --color-info: #2f5f86;
+  --color-building: #d9d3c8;
+  --color-route: #1e4e7a;
+  --color-border: #ddd6cb;
+  color-scheme: light;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  [role="switch"]:focus-visible {
+    outline: 2px solid var(--color-info);
+    outline-offset: 2px;
+  }
+}
+
+.maplibregl-ctrl-bottom-right {
+  bottom: var(--hud-inset, 5.5rem) !important;
+  right: 0.35rem !important;
+}
+.maplibregl-ctrl-attrib {
+  background: color-mix(in oklab, var(--color-bg) 78%, transparent) !important;
+  color: var(--color-muted) !important;
+  font-size: 10px !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--color-muted) !important;
+}
+
+.puck {
+  position: relative;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+}
+.puck-arrow {
+  position: absolute;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 10px solid var(--color-fg);
+}
+.puck-core {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 999px;
+  background: var(--color-info);
+  border: 2px solid var(--color-bg);
+  box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-info) 30%, transparent);
+}
+.puck.is-preview .puck-core {
+  background: transparent;
+  border-style: dashed;
+}
+.pin {
+  color: var(--color-info);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+}
+.pin svg {
+  display: block;
+  fill: currentColor;
+}
+
+.sheet-panel {
+  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  backdrop-filter: blur(16px);
+  animation: sheet-in 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wonder-splash {
+  animation: sheet-in 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel {
+    animation: none;
+  }
+}

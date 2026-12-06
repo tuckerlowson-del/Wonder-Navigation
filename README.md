@@ -1,0 +1,48 @@
+# Wonder Navigation
+
+Phone-first driving map of the real Earth. Streets and places come from OpenStreetMap. Routes come from a public OSRM driving service. Search uses Nominatim. Weather is an Open-Meteo model for the map area. Community hazard reports are stored without an account attached to them.
+
+This repository is the web application. It is **not** a native Android project, and it does **not** contain a Play Store package, a Gradle build, or a signed APK.
+
+## What you can do
+
+- Open a 3D globe, then a street map with buildings where the vector style includes them.
+- Search any real place, or paste `latitude, longitude`.
+- Calculate a driving route from GPS or from a start pin. Times are typical OpenStreetMap speeds, not live traffic.
+- Preview the calculated line when GPS is unavailable. The preview is labelled and is not a trip.
+- Hear on-device voice prompts (English en-ZA or Afrikaans af-ZA) and short original synthesised tones, including a startup tone and a start-navigation tone.
+- Open a journey timeline of the maneuvers the router actually returned.
+- Submit, confirm, or dispute a road report. Reports expire. Nothing is pre-seeded.
+- Save places and trip notes on this device. An account is optional.
+
+## What this build does not do
+
+- No Android APK, Android Studio project, Android Auto, or CarPlay. Add the site to a phone home screen from the browser if you want an icon.
+- No live traffic feed. The only “traffic” is a report someone submitted.
+- No posted speed limits. The public router used here does not return them, so the limit ring stays blank.
+- No paid map subscription, and no checkout.
+- No fully offline routing. Search, routes, weather, and new map tiles need a network.
+- Valhalla, Overpass, and GeoNames are not wired in. They were considered and not combined into this build, so the app does not pretend to query them.
+- Satellite imagery, when that style is selected, is Esri World Imagery and must keep its attribution.
+- Elevation is an optional terrarium overlay, not a survey of every hill.
+
+## Stack
+
+TanStack Start, React, MapLibre GL, Tailwind, Zustand, Postgres (Neon when deployed, embedded Postgres in local preview).
+
+## Checks that were run in development
+
+- Typecheck (`tsc --noEmit`)
+- Production web build
+- Browser render of the intro and the live map
+- A real route request (public OSRM) from a pin in Gauteng toward Cape Town, in an earlier pass of this app
+
+GPS on a desk without a location permission cannot be verified. Voice depends on the device speech engine. A signed Android APK was **not** built and must not be described as tested.
+
+## GitHub Actions
+
+`.github/workflows/web.yml` typechecks and builds this web app. It does not compile an APK, because there is no Android project to compile. Release signing secrets are not used.
+
+## Licence of the map data
+
+OpenStreetMap data is © OpenStreetMap contributors, available under the Open Database Licence. Keep the attribution control on the map.
