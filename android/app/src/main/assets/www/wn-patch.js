@@ -2,35 +2,40 @@
   try {
     if (typeof maplibregl === "undefined") return;
 
-    var RASTER_DARK = {
+    var OPEN_DARK = "https://tiles.openfreemap.org/styles/dark";
+    var OSM_RASTER = {
       version: 8,
-      name: "Wonder Dark",
+      name: "OSM Free",
       sources: {
-        carto: {
+        osm: {
           type: "raster",
           tiles: [
-            "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-            "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-            "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-            "https://d.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
+            "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png"
           ],
           tileSize: 256,
-          attribution: "© OpenStreetMap © CARTO"
+          attribution: "© OpenStreetMap contributors"
         }
       },
       layers: [
         { id: "background", type: "background", paint: { "background-color": "#0a0c12" } },
-        { id: "carto", type: "raster", source: "carto", paint: { "raster-opacity": 1, "raster-saturation": -0.1, "raster-contrast": 0.12 } }
+        { id: "osm", type: "raster", source: "osm", paint: { "raster-opacity": 1, "raster-saturation": -0.35, "raster-brightness-min": 0.05, "raster-contrast": 0.1 } }
       ]
     };
-    window.__WN_RASTER_DARK = RASTER_DARK;
+    window.__WN_OPEN_DARK = OPEN_DARK;
+    window.__WN_OSM_RASTER = OSM_RASTER;
 
     if (!maplibregl.__wnWrapped) {
       maplibregl.__wnWrapped = true;
       var OrigMap = maplibregl.Map;
       maplibregl.Map = function (options) {
         options = options || {};
-        options.style = RASTER_DARK;
+        var s = options.style;
+        if (!s || (typeof s === "string" && /carto|basemaps\.cartocdn/i.test(String(s)))) {
+          options.style = OPEN_DARK;
+        }
+        if (s === "dark" || s === "night") options.style = OPEN_DARK;
         options.failIfMajorPerformanceCaveat = false;
         var m = new OrigMap(options);
         window.__wnMap = m;
@@ -40,11 +45,12 @@
         } catch (e) {}
 
         var realSetStyle = m.setStyle.bind(m);
+        var switched = false;
         m.setStyle = function (style, opts) {
-          if (typeof style === "string" && /openfreemap|demotiles|positron|fiord/i.test(style)) {
-            style = RASTER_DARK;
+          if (typeof style === "string" && /carto|basemaps\.cartocdn/i.test(style)) {
+            style = OPEN_DARK;
           }
-          if (style === "dark" || style === "night" || !style) style = RASTER_DARK;
+          if (style === "dark" || style === "night" || !style) style = OPEN_DARK;
           return realSetStyle(style, opts);
         };
 
@@ -60,8 +66,13 @@
 
         m.on("error", function (e) {
           try {
-            var st = document.getElementById("status");
-            if (st && /Switching/i.test(st.textContent || "")) st.textContent = "";
+            var msg = (e && e.error && e.error.message) || "";
+            if (!switched && /style|tile|source|fetch|network/i.test(msg)) {
+              switched = true;
+              realSetStyle(OSM_RASTER);
+              var st = document.getElementById("status");
+              if (st) st.textContent = "";
+            }
           } catch (err) {}
         });
 
@@ -73,7 +84,7 @@
     setInterval(function () {
       try {
         var st = document.getElementById("status");
-        if (st && /Switching map style|Map load issue|tiles unavailable/i.test(st.textContent || "")) {
+        if (st && /Switching map style|API KEY|tiles unavailable/i.test(st.textContent || "")) {
           st.textContent = "";
         }
       } catch (e) {}

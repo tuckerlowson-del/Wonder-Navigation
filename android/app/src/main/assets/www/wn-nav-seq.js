@@ -19,17 +19,13 @@
   }
 
   function playNavChime() {
-    if (window.__WN_SOUNDS && window.__WN_SOUNDS.navstart) {
-      return playUrl(window.__WN_SOUNDS.navstart, 6500);
-    }
-    return Promise.resolve();
+    var u = (window.__WN_SOUNDS && window.__WN_SOUNDS.navstart) || "sounds/navstart.mp3";
+    return playUrl(u, 6500);
   }
 
   function playIntro() {
-    if (window.__WN_SOUNDS && window.__WN_SOUNDS.intro) {
-      return playUrl(window.__WN_SOUNDS.intro, 5000);
-    }
-    return Promise.resolve();
+    var u = (window.__WN_SOUNDS && window.__WN_SOUNDS.intro) || "sounds/intro.mp3";
+    return playUrl(u, 5000);
   }
 
   function pickMale() {
