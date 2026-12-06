@@ -98,6 +98,7 @@ jobs:
 
             Map tiles, search, and routing need internet.
           files: dist/Wonder-Navigation.apk
+          overwrite_files: true
           draft: false
           prerelease: true
           make_latest: true
@@ -121,6 +122,7 @@ jobs:
           files: |
             dist/Wonder-Navigation.apk
             dist/Wonder-Navigation-DEV-BUILD-v1.4.4.apk
+          overwrite_files: true
           draft: false
           prerelease: true
           make_latest: false
