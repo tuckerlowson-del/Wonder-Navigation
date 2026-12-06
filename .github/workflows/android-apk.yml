@@ -64,8 +64,9 @@ jobs:
           mkdir -p dist
           cp "$SRC" dist/Wonder-Navigation.apk
           ls -lh dist/Wonder-Navigation.apk
+          # also keep a versioned copy for clarity
+          cp "$SRC" dist/Wonder-Navigation-v1.4.1.apk
 
-      # GitHub wraps Action downloads in a zip — we put ONLY the .apk inside
       - name: Upload APK only
         uses: actions/upload-artifact@v4
         with:
@@ -75,26 +76,53 @@ jobs:
           retention-days: 14
           compression-level: 0
 
-      # Direct .apk (no zip) via Releases page
-      - name: Publish APK on Releases
+      - name: Publish APK on Releases (apk-latest)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
           name: Wonder Navigation APK (latest)
           body: |
-            **Wonder Navigation** — debug APK
+            **Wonder Navigation 1.4.1** — debug APK
 
             Download **Wonder-Navigation.apk** below (direct file, not a zip).
 
-            1. Enable install from unknown sources if needed
-            2. Install the APK
-            3. Allow Location when the app asks
+            Changes in this build:
+            - Map locked to free OpenStreetMap dark tiles (no black screen / no API key)
+            - Full premium HUD + GUI overhaul (glass, neon gold, better tools)
+            - Default camera on Johannesburg while locating
+
+            1. Uninstall the old app first
+            2. Install this APK
+            3. Allow Location when asked
 
             Map tiles, search, and routing need internet.
           files: dist/Wonder-Navigation.apk
           draft: false
           prerelease: true
           make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish versioned APK (v1.4.1)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.4.1
+          name: Wonder Navigation v1.4.1
+          body: |
+            **Wonder Navigation 1.4.1**
+
+            Fresh build with:
+            - Free OSM dark map (no black map)
+            - Complete UI / HUD overhaul
+
+            Direct APK download below.
+          files: |
+            dist/Wonder-Navigation.apk
+            dist/Wonder-Navigation-v1.4.1.apk
+          draft: false
+          prerelease: false
+          make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
