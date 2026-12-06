@@ -86,6 +86,7 @@
   <div class="eta" id="eta">—</div>
   <div class="sum" id="routeSum"></div>
   <div class="acts">
+    <button type="button" id="btnTimeline" class="timeline-open">Timeline</button>
     <button type="button" id="btnOverview">Overview</button>
     <button type="button" class="end" id="btnEnd">End</button>
   </div>
@@ -107,6 +108,20 @@
     <button type="submit" class="go" aria-label="Search">→</button>
   </form>
   <div id="status"></div>
+</div>
+<div id="timelineSheet" class="timeline-overlay" aria-hidden="true">
+  <section class="timeline-sheet glass" role="dialog" aria-modal="true" aria-labelledby="timelineTitle">
+    <header class="timeline-head">
+      <div>
+        <p class="timeline-eyebrow">WONDER NAVIGATION · LIVE ROUTE</p>
+        <h2 id="timelineTitle">Journey timeline</h2>
+        <p id="timelineSummary">Your route, step by step</p>
+      </div>
+      <button type="button" id="btnCloseTimeline" class="timeline-close" aria-label="Close timeline">×</button>
+    </header>
+    <div id="timelineSteps" class="timeline-steps"></div>
+    <p class="timeline-footnote">Instructions are based on the calculated route. Always follow road signs and local traffic rules.</p>
+  </section>
 </div>
 <div id="overlay" class="show"><div class="panel glass" id="tutor"></div></div>
 <div id="settings">
