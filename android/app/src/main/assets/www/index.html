@@ -3,82 +3,212 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
-<meta name="theme-color" content="#07090c"/>
+<meta name="theme-color" content="#05070a"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
 <title>Wonder Navigation</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"/>
 <link rel="stylesheet" href="app.css"/>
 </head>
-<body>
+<body class="night">
 <div id="map"></div>
+<div id="vignette"></div>
+
+<!-- Cinematic HUD -->
 <div id="hud">
+  <!-- Top brand + tools -->
   <div class="top">
-    <div class="panel brand">
-      <div class="k">WONDER NAVIGATION</div>
-      <div class="t" id="place">Locating…</div>
+    <div class="panel brand glass">
+      <div class="logo-row">
+        <div class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="28" height="28"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f0c35c"/><stop offset="100%" stop-color="#e8a020"/></linearGradient></defs><circle cx="20" cy="20" r="18" fill="#0c1016" stroke="url(#g)" stroke-width="2"/><path d="M12 26 C16 14 20 10 20 10 C20 10 24 14 28 26" fill="none" stroke="url(#g)" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="16" r="3.2" fill="#f4f1ea"/></svg>
+        </div>
+        <div>
+          <div class="k">WONDER NAVIGATION</div>
+          <div class="t" id="place">Locating…</div>
+        </div>
+      </div>
       <div class="m" id="weather"></div>
     </div>
     <div class="tools">
-      <button type="button" id="btnSettings" title="Settings">⚙</button>
-      <button type="button" id="btnLocate" title="My location">◎</button>
-      <button type="button" id="btnNorth" title="North up">N</button>
-      <button type="button" id="btnFollow" class="on" title="Follow">⌖</button>
-      <button type="button" id="btnVoice" title="Voice">🔊</button>
+      <button type="button" id="btnSettings" class="tool" title="Settings">⚙</button>
+      <button type="button" id="btnLocate" class="tool" title="My location">◎</button>
+      <button type="button" id="btnNorth" class="tool" title="North up">N</button>
+      <button type="button" id="btnFollow" class="tool on" title="Follow">⌖</button>
+      <button type="button" id="btn3d" class="tool on" title="3D tilt">3D</button>
+      <button type="button" id="btnVoice" class="tool" title="Voice">🔊</button>
     </div>
   </div>
-  <div class="panel maneuver" id="maneuver"><div class="ic" id="maneuverIcon">↑</div><div><div class="d" id="maneuverDist"></div><div class="x" id="maneuverText"></div></div></div>
+
+  <!-- Next maneuver (Apple/Google style) -->
+  <div class="panel maneuver glass" id="maneuver">
+    <div class="ic" id="maneuverIcon">↑</div>
+    <div class="maneuver-body">
+      <div class="d" id="maneuverDist"></div>
+      <div class="x" id="maneuverText"></div>
+    </div>
+  </div>
+
+  <!-- Live journey strip -->
+  <div class="panel journey glass" id="journey">
+    <div class="j-track"><div class="j-fill" id="jFill"></div><div class="j-dot" id="jDot"></div></div>
+    <div class="j-meta">
+      <span id="jLeft">—</span>
+      <span id="jEta">—</span>
+    </div>
+  </div>
+
+  <!-- Bottom cluster -->
   <div class="mid">
     <div class="speed-row">
-      <div class="panel speed"><div class="v" id="speed">0</div><div class="u" id="speedUnit">km/h</div></div>
-      <div class="limit" title="Posted limits not from public router">—</div>
+      <div class="panel speed glass">
+        <div class="v" id="speed">0</div>
+        <div class="u" id="speedUnit">km/h</div>
+      </div>
+      <div class="compass glass" id="compass" title="Heading">
+        <div class="needle" id="needle"></div>
+        <span>N</span>
+      </div>
+      <div class="limit glass" id="limit" title="Speed context">—</div>
     </div>
-    <div class="panel routebar" id="routebar">
-      <div><div class="eta" id="eta"></div><div class="sum" id="routeSum"></div></div>
-      <button type="button" class="btn btn-danger" id="btnEnd">End</button>
+
+    <div class="panel routebar glass" id="routebar">
+      <div>
+        <div class="eta" id="eta"></div>
+        <div class="sum" id="routeSum"></div>
+      </div>
+      <div class="route-actions">
+        <button type="button" class="btn btn-ghost" id="btnOverview">Overview</button>
+        <button type="button" class="btn btn-danger" id="btnEnd">End</button>
+      </div>
     </div>
+
+    <!-- POI categories (Google Maps style chips) -->
     <div class="cats" id="cats">
-      <button type="button" data-q="restaurant">Food</button>
-      <button type="button" data-q="fuel">Fuel</button>
-      <button type="button" data-q="parking">Parking</button>
-      <button type="button" data-q="hospital">Hospital</button>
-      <button type="button" data-q="supermarket">Shop</button>
-      <button type="button" data-q="hotel">Stay</button>
-      <button type="button" data-q="cafe">Cafe</button>
+      <button type="button" data-q="restaurant">🍽 Food</button>
+      <button type="button" data-q="cafe">☕ Cafe</button>
+      <button type="button" data-q="fuel">⛽ Fuel</button>
+      <button type="button" data-q="parking">🅿 Parking</button>
+      <button type="button" data-q="supermarket">🛒 Shop</button>
+      <button type="button" data-q="hospital">🏥 Hospital</button>
+      <button type="button" data-q="pharmacy">💊 Pharmacy</button>
+      <button type="button" data-q="hotel">🛏 Stay</button>
+      <button type="button" data-q="atm">🏧 ATM</button>
+      <button type="button" data-q="tourism">📍 Sights</button>
     </div>
-    <form class="search" id="form"><input id="q" type="search" placeholder="Search places & businesses" enterkeyhint="search"/></form>
-    <div class="panel sheet" id="hits"></div>
-    <div class="panel sheet" id="routes"></div>
+
+    <form class="search" id="form">
+      <input id="q" type="search" placeholder="Search places, businesses, addresses…" enterkeyhint="search" autocomplete="off"/>
+      <button type="button" id="btnClear" class="clear" hidden>×</button>
+    </form>
+
+    <!-- Results / business cards -->
+    <div class="panel sheet glass" id="hits"></div>
+    <div class="panel sheet glass" id="routes"></div>
     <div class="status" id="status"></div>
   </div>
 </div>
-<div id="overlay" class="show"><div class="panel tutor" id="tutor"></div></div>
-<div class="panel settings" id="settings">
-  <h2>Settings</h2>
-  <div class="field"><label>Map style</label>
+
+<!-- Tutorial overlay -->
+<div id="overlay" class="show">
+  <div class="panel tutor glass" id="tutor"></div>
+</div>
+
+<!-- Settings panel -->
+<div class="panel settings glass" id="settings">
+  <div class="settings-head">
+    <h2>Settings</h2>
+    <button type="button" class="btn btn-ghost" id="btnCloseSettings">Done</button>
+  </div>
+
+  <div class="field">
+    <label>Map style (GTA night / day)</label>
     <select id="mapStyle">
-      <option value="dark">Night drive</option>
-      <option value="liberty">Day streets</option>
-      <option value="fiord">Deep night</option>
-      <option value="positron">Minimal</option>
-      <option value="bright">Classic</option>
+      <option value="dark">Night Drive (default)</option>
+      <option value="fiord">Deep Night</option>
+      <option value="liberty">Day Streets</option>
+      <option value="positron">Minimal Light</option>
+      <option value="bright">Classic Bright</option>
     </select>
   </div>
-  <div class="field"><label>Route color</label>
+
+  <div class="field">
+    <label>Route glow color</label>
     <select id="routeColor">
-      <option value="#f0c35c">Amber</option>
+      <option value="#f0c35c">Amber Gold</option>
+      <option value="#6ecf9a">Mint</option>
+      <option value="#7eb6ff">Ice Blue</option>
+      <option value="#ff7a6e">Coral</option>
+      <option value="#c084fc">Violet</option>
+      <option value="#22d3ee">Cyan</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label>Accent / UI color</label>
+    <select id="accentColor">
+      <option value="#e8b84a">Gold</option>
       <option value="#6ecf9a">Mint</option>
       <option value="#7eb6ff">Ice</option>
       <option value="#ff7a6e">Coral</option>
+      <option value="#c084fc">Violet</option>
     </select>
   </div>
-  <div class="field"><label>Units</label>
-    <select id="units"><option value="km">Kilometers</option><option value="mi">Miles</option></select>
+
+  <div class="field">
+    <label>Units</label>
+    <select id="units">
+      <option value="km">Kilometers</option>
+      <option value="mi">Miles</option>
+    </select>
   </div>
-  <div class="field"><label>Voice</label><select id="voiceSel"><option value="">System default</option></select></div>
-  <div class="field"><label>Voice rate</label><input id="voiceRate" type="range" min="0.7" max="1.3" step="0.05" value="1"/></div>
-  <div class="field"><label><input type="checkbox" id="voiceOn" checked/> Speak turns</label></div>
-  <div class="field"><label><input type="checkbox" id="tutorialAgain"/> Show tutorial next launch</label></div>
-  <button type="button" class="btn btn-accent" id="btnCloseSettings" style="width:100%">Done</button>
+
+  <div class="field">
+    <label>Default pitch (3D)</label>
+    <input id="pitch" type="range" min="0" max="70" step="5" value="58"/>
+    <div class="hint" id="pitchVal">58°</div>
+  </div>
+
+  <div class="field">
+    <label>Voice</label>
+    <select id="voiceSel"><option value="">System default</option></select>
+  </div>
+
+  <div class="field">
+    <label>Voice rate</label>
+    <input id="voiceRate" type="range" min="0.65" max="1.35" step="0.05" value="1"/>
+  </div>
+
+  <div class="field row-check">
+    <label><input type="checkbox" id="voiceOn" checked/> Speak turns & guidance</label>
+  </div>
+  <div class="field row-check">
+    <label><input type="checkbox" id="soundsOn" checked/> UI sounds</label>
+  </div>
+  <div class="field row-check">
+    <label><input type="checkbox" id="autoNight" checked/> Prefer dark map at night</label>
+  </div>
+  <div class="field row-check">
+    <label><input type="checkbox" id="tutorialAgain"/> Show tutorial next launch</label>
+  </div>
+
+  <div class="field">
+    <button type="button" class="btn btn-ghost" id="btnClearFavs" style="width:100%">Clear recent & favourites</button>
+  </div>
 </div>
+
+<!-- Business detail card (Google-style) -->
+<div class="panel detail glass" id="detail">
+  <button type="button" class="close-x" id="btnCloseDetail">×</button>
+  <div class="detail-type" id="detailType"></div>
+  <h3 id="detailName"></h3>
+  <p class="detail-addr" id="detailAddr"></p>
+  <div class="detail-meta" id="detailMeta"></div>
+  <div class="detail-actions">
+    <button type="button" class="btn btn-accent" id="btnGoHere">Navigate</button>
+    <button type="button" class="btn btn-ghost" id="btnFav">★ Save</button>
+  </div>
+</div>
+
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="app.js"></script>
 </body>
