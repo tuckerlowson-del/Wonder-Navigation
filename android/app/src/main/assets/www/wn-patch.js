@@ -1,128 +1,77 @@
 (function () {
   try {
-    if (typeof maplibregl === "undefined") return;
+    if (typeof maplibregl === "undefined" || maplibregl.__wnWrapped) return;
 
-    // Pure free OpenStreetMap dark raster — never needs an API key, always works
-    var OSM_DARK = {
+    // Use the same CARTO dark raster style as the main app. Do not call
+    // setStyle() in response to tile errors: doing so reloads every tile and
+    // can leave the map permanently blank on slower mobile connections.
+    var DARK_STYLE = {
       version: 8,
-      name: "Wonder Night OSM",
+      name: "Wonder Night",
       sources: {
-        osm: {
+        carto: {
           type: "raster",
           tiles: [
-            "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+            "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+            "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
           ],
           tileSize: 256,
-          attribution: "© OpenStreetMap contributors",
-          maxzoom: 19
+          attribution: "© OpenStreetMap contributors © CARTO",
+          maxzoom: 20
         }
       },
       layers: [
-        {
-          id: "background",
-          type: "background",
-          paint: { "background-color": "#0a0c12" }
-        },
-        {
-          id: "osm",
-          type: "raster",
-          source: "osm",
-          paint: {
-            "raster-opacity": 1,
-            "raster-saturation": -0.55,
-            "raster-brightness-min": 0.02,
-            "raster-brightness-max": 0.85,
-            "raster-contrast": 0.18
-          }
-        }
+        { id: "background", type: "background", paint: { "background-color": "#101a28" } },
+        { id: "carto-dark", type: "raster", source: "carto" }
       ]
     };
 
-    window.__WN_OSM_DARK = OSM_DARK;
-    window.__WN_OPEN_DARK = OSM_DARK;
+    window.__WN_OSM_DARK = DARK_STYLE;
+    window.__WN_OPEN_DARK = DARK_STYLE;
+    maplibregl.__wnWrapped = true;
 
-    if (!maplibregl.__wnWrapped) {
-      maplibregl.__wnWrapped = true;
-      var OrigMap = maplibregl.Map;
+    var OriginalMap = maplibregl.Map;
+    function WonderMap(options) {
+      options = options || {};
+      options.style = DARK_STYLE;
+      options.failIfMajorPerformanceCaveat = false;
+      options.antialias = true;
 
-      maplibregl.Map = function (options) {
-        options = options || {};
-        // Always force our free dark OSM style — no external vector styles that can 404
-        options.style = OSM_DARK;
-        options.failIfMajorPerformanceCaveat = false;
-        options.antialias = true;
+      var map = new OriginalMap(options);
+      window.__wnMap = map;
 
-        var m = new OrigMap(options);
-        window.__wnMap = m;
+      map.once("load", function () {
+        var loading = document.getElementById("map-loading");
+        if (loading) loading.classList.add("hide");
+        var status = document.getElementById("status");
+        if (status) status.textContent = "";
+        try { map.resize(); } catch (e) {}
+      });
 
+      // Report tile errors without resetting the style. MapLibre retries
+      // transient requests itself; repeated setStyle() calls prevent tiles
+      // from ever finishing on mobile networks.
+      map.on("error", function (event) {
+        var error = event && event.error;
+        if (error) console.warn("[Wonder Navigation] Map tile/style error:", error.message || error);
+      });
+
+      if (typeof ResizeObserver !== "undefined") {
         try {
-          var c = document.getElementById("map");
-          if (c) c._wnMap = m;
+          var observer = new ResizeObserver(function () {
+            try { map.resize(); } catch (e) {}
+          });
+          var container = document.getElementById("map");
+          if (container) observer.observe(container);
         } catch (e) {}
-
-        // Lock setStyle so nothing can switch away from free OSM
-        var realSetStyle = m.setStyle.bind(m);
-        m.setStyle = function (style, opts) {
-          // Ignore any request for carto / openfreemap / other keys
-          return realSetStyle(OSM_DARK, opts);
-        };
-
-        m.on("load", function () {
-          try {
-            var st = document.getElementById("status");
-            if (st) st.textContent = "";
-            var ml = document.getElementById("map-loading");
-            if (ml) ml.classList.add("hide");
-            m.resize();
-            // Default to Johannesburg if no GPS yet (South Africa focus)
-            if (!window.__wnHasFix) {
-              m.jumpTo({ center: [28.0473, -26.2041], zoom: 12, pitch: 55 });
-            }
-          } catch (e) {}
-        });
-
-        m.on("error", function (e) {
-          try {
-            var msg = (e && e.error && e.error.message) || "";
-            console.warn("[WN] map error", msg);
-            // Force resize + style again on any tile/style error
-            setTimeout(function () {
-              try {
-                realSetStyle(OSM_DARK);
-                m.resize();
-              } catch (x) {}
-            }, 400);
-          } catch (err) {}
-        });
-
-        // Keep map size correct on orientation / soft keyboard
-        if (typeof ResizeObserver !== "undefined") {
-          try {
-            var ro = new ResizeObserver(function () {
-              try { m.resize(); } catch (e) {}
-            });
-            var el = document.getElementById("map");
-            if (el) ro.observe(el);
-          } catch (e) {}
-        }
-
-        return m;
-      };
-      maplibregl.Map.prototype = OrigMap.prototype;
+      }
+      return map;
     }
-
-    // Clean any leftover status spam
-    setInterval(function () {
-      try {
-        var st = document.getElementById("status");
-        if (st && /Switching map style|API KEY|tiles unavailable|carto/i.test(st.textContent || "")) {
-          st.textContent = "";
-        }
-      } catch (e) {}
-    }, 600);
-  } catch (e) {
-    console.error("[WN] patch failed", e);
+    WonderMap.prototype = OriginalMap.prototype;
+    Object.setPrototypeOf(WonderMap, OriginalMap);
+    maplibregl.Map = WonderMap;
+  } catch (error) {
+    console.error("[Wonder Navigation] Map setup failed:", error);
   }
 })();
