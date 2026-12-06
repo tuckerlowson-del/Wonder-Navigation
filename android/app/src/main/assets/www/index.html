@@ -193,7 +193,7 @@
   </div>
 </div>
 <script src="maplibre-gl.js"
-  onload="var s=document.createElement('script');s.src='app.js';document.body.appendChild(s);"
+  onload="var p=document.createElement('script');p.src='wn-patch.js';p.onload=function(){var s=document.createElement('script');s.src='app.js';document.body.appendChild(s);};document.body.appendChild(p);"
   onerror="window.__wnKillSplash&&window.__wnKillSplash();var e=document.getElementById('status');if(e)e.textContent='Map library failed to load';"></script>
 </body>
 </html>
