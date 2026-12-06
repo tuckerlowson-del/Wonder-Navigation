@@ -68,23 +68,27 @@
     return en.find((v) => /google/i.test(v.name)) || en[0] || voices[0] || null;
   }
   function playIntroTheme() {
-    return new Promise((resolve) => {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() { if (done) return; done = true; resolve(); }
+      setTimeout(finish, 4200);
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const ctx = audioCtx;
-        const now = ctx.currentTime;
-        const master = ctx.createGain();
+        try { if (audioCtx.state === "suspended") audioCtx.resume(); } catch (e) {}
+        var ctx = audioCtx;
+        var now = ctx.currentTime;
+        var master = ctx.createGain();
         master.gain.value = 0.0001;
         master.connect(ctx.destination);
-        master.gain.linearRampToValueAtTime(0.12, now + 0.4);
-        master.gain.linearRampToValueAtTime(0.1, now + 2.2);
+        master.gain.linearRampToValueAtTime(0.12, now + 0.35);
+        master.gain.linearRampToValueAtTime(0.09, now + 2.2);
         master.gain.linearRampToValueAtTime(0.0001, now + 4.0);
-        const notes = [[220, 277.18, 329.63], [196, 246.94, 293.66], [174.61, 220, 261.63], [220, 261.63, 329.63]];
-        notes.forEach((chord, ci) => {
-          const t0 = now + ci * 0.95;
-          chord.forEach((freq, ni) => {
-            const o = ctx.createOscillator();
-            const g = ctx.createGain();
+        var notes = [[220, 277.18, 329.63], [196, 246.94, 293.66], [174.61, 220, 261.63], [220, 261.63, 329.63]];
+        notes.forEach(function (chord, ci) {
+          var t0 = now + ci * 0.95;
+          chord.forEach(function (freq, ni) {
+            var o = ctx.createOscillator();
+            var g = ctx.createGain();
             o.type = ni === 0 ? "sine" : "triangle";
             o.frequency.value = freq;
             g.gain.value = 0.0001;
@@ -94,37 +98,42 @@
             o.start(t0); o.stop(t0 + 1.1);
           });
         });
-        setTimeout(resolve, 4000);
-      } catch (e) { setTimeout(resolve, 800); }
+      } catch (e) { finish(); }
     });
   }
   function speakWonder() {
-    return new Promise((resolve) => {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() { if (done) return; done = true; resolve(); }
+      setTimeout(finish, 2800);
       try {
-        if (!window.speechSynthesis) { resolve(); return; }
-        const u = new SpeechSynthesisUtterance("Wonder Navigation");
+        if (!window.speechSynthesis) { finish(); return; }
+        var u = new SpeechSynthesisUtterance("Wonder Navigation");
         u.rate = 0.92; u.pitch = 1.05;
-        const v = pickFemaleVoice();
+        var v = pickFemaleVoice();
         if (v) u.voice = v;
-        u.onend = function () { resolve(); };
-        u.onerror = function () { resolve(); };
-        speechSynthesis.cancel(); speechSynthesis.speak(u);
-        setTimeout(resolve, 3500);
-      } catch (e) { resolve(); }
+        u.onend = finish;
+        u.onerror = finish;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(u);
+      } catch (e) { finish(); }
     });
   }
+  function hideSplash() {
+    var splash = el("splash");
+    if (!splash) return;
+    splash.classList.add("hide");
+    setTimeout(function () { try { splash.remove(); } catch (e) {} }, 700);
+  }
   async function runStartupSequence() {
-    const splash = el("splash");
+    setTimeout(hideSplash, 5200);
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") await audioCtx.resume();
+      try { if (audioCtx.state === "suspended") audioCtx.resume(); } catch (e) {}
     } catch (e) {}
-    await playIntroTheme();
-    await speakWonder();
-    if (splash) {
-      splash.classList.add("hide");
-      setTimeout(function () { try { splash.remove(); } catch (e) {} }, 900);
-    }
+    try { await playIntroTheme(); } catch (e) {}
+    try { await speakWonder(); } catch (e) {}
+    hideSplash();
   }
   const TUTOR = [
     { t: "Welcome to Wonder Navigation", p: "Cinematic night HUD, live guidance, business search, and full customisation." },
@@ -520,10 +529,13 @@
   el("pitch").oninput = function () { el("pitchVal").textContent = el("pitch").value + "°"; };
   el("btnClearFavs").onclick = function () { favs.length = 0; recents.length = 0; saveFavs(); saveRecents(); status("Cleared"); };
   document.body.addEventListener("touchstart", function once() {
-    try { if (audioCtx && audioCtx.state === "suspended") audioCtx.resume(); } catch (e) {}
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) {}
     document.body.removeEventListener("touchstart", once);
   }, { passive: true });
-  setTimeout(function () { runStartupSequence(); }, 250);
+  setTimeout(function () { runStartupSequence(); }, 200);
   initMap();
   startGps();
   el("btnVoice").textContent = cfg.voiceOn ? "🔊" : "🔇";
