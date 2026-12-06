@@ -104,12 +104,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish versioned APK (vDEV BUILD v1.4.4)
+      - name: Publish versioned APK (DEV BUILD v1.4.4)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vDEV BUILD v1.4.4
-          name: Wonder Navigation vDEV BUILD v1.4.4
+          tag_name: v1.4.4
+          name: Wonder Navigation DEV BUILD v1.4.4
           body: |
             **Wonder Navigation DEV BUILD v1.4.4**
 
