@@ -1,8 +1,10 @@
 (function(){
   try {
     if (typeof maplibregl === "undefined") return;
+
     var RASTER_DARK = {
-      version: 8, name: "Wonder Dark",
+      version: 8,
+      name: "Wonder Dark",
       sources: {
         carto: {
           type: "raster",
@@ -23,58 +25,47 @@
     };
     window.__WN_RASTER_DARK = RASTER_DARK;
 
-    function applyReliableMap(center) {
-      var container = document.getElementById("map");
-      if (!container) return null;
-      try {
-        if (window.__wnMap) {
-          try { window.__wnMap.remove(); } catch (e) {}
-          window.__wnMap = null;
+    if (!maplibregl.__wnWrapped) {
+      maplibregl.__wnWrapped = true;
+      var OrigMap = maplibregl.Map;
+      maplibregl.Map = function (options) {
+        options = options || {};
+        var s = options.style;
+        if (!s || (typeof s === "string" && /openfreemap|demotiles/i.test(s))) {
+          options.style = RASTER_DARK;
         }
-        container.innerHTML = "";
-        var m = new maplibregl.Map({
-          container: "map",
-          style: RASTER_DARK,
-          center: center || [28.0473, -26.2041],
-          zoom: 14,
-          pitch: 48,
-          bearing: 0,
-          antialias: false,
-          failIfMajorPerformanceCaveat: false,
-          maxTileCacheSize: 50
-        });
+        if (s === "dark" || s === "night") options.style = RASTER_DARK;
+        var m = new OrigMap(options);
         window.__wnMap = m;
-        container._wnMap = m;
+        try {
+          var c = document.getElementById("map");
+          if (c) c._wnMap = m;
+        } catch (e) {}
         m.on("load", function () {
           var st = document.getElementById("status");
           if (st) st.textContent = "";
           var ml = document.getElementById("map-loading");
           if (ml) ml.classList.add("hide");
-          try { m.resize(); } catch (e) {}
         });
         return m;
-      } catch (e) {
-        var st = document.getElementById("status");
-        if (st) st.textContent = "Map error";
-        return null;
-      }
+      };
+      maplibregl.Map.prototype = OrigMap.prototype;
     }
 
-    // Always switch to reliable CARTO dark after short delay (fixes OpenFreeMap blank map)
-    setTimeout(function () {
-      var center = null;
+    function recover() {
+      var m = window.__wnMap;
+      if (!m) return;
       try {
-        if (window.__wnMap) center = window.__wnMap.getCenter().toArray();
+        m.setStyle(RASTER_DARK);
+        var st = document.getElementById("status");
+        if (st) st.textContent = "";
       } catch (e) {}
-      applyReliableMap(center);
-    }, 1800);
+    }
 
+    setTimeout(recover, 2000);
     setTimeout(function () {
       var st = document.getElementById("status");
-      var msg = st ? (st.textContent || "") : "";
-      if (/tiles unavailable|check internet|Map load/i.test(msg)) {
-        applyReliableMap(null);
-      }
-    }, 5000);
+      if (st && /tiles unavailable|check internet/i.test(st.textContent || "")) recover();
+    }, 4500);
   } catch (e) {}
 })();
