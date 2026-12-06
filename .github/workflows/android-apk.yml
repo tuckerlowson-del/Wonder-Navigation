@@ -65,7 +65,7 @@ jobs:
           cp "$SRC" dist/Wonder-Navigation.apk
           ls -lh dist/Wonder-Navigation.apk
           # also keep a versioned copy for clarity
-          cp "$SRC" dist/Wonder-Navigation-v1.4.1.apk
+          cp "$SRC" dist/Wonder-Navigation-v1.4.2.apk
 
       - name: Upload APK only
         uses: actions/upload-artifact@v4
@@ -83,7 +83,7 @@ jobs:
           tag_name: apk-latest
           name: Wonder Navigation APK (latest)
           body: |
-            **Wonder Navigation 1.4.1** — debug APK
+            **Wonder Navigation 1.4.2** — debug APK
 
             Download **Wonder-Navigation.apk** below (direct file, not a zip).
 
@@ -104,14 +104,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish versioned APK (v1.4.1)
+      - name: Publish versioned APK (v1.4.2)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.1
-          name: Wonder Navigation v1.4.1
+          tag_name: v1.4.2
+          name: Wonder Navigation v1.4.2
           body: |
-            **Wonder Navigation 1.4.1**
+            **Wonder Navigation 1.4.2**
 
             Fresh build with:
             - Free OSM dark map (no black map)
@@ -120,7 +120,7 @@ jobs:
             Direct APK download below.
           files: |
             dist/Wonder-Navigation.apk
-            dist/Wonder-Navigation-v1.4.1.apk
+            dist/Wonder-Navigation-v1.4.2.apk
           draft: false
           prerelease: false
           make_latest: false
