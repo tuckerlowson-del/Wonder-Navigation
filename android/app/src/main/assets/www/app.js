@@ -34,6 +34,7 @@
   const saveFavs = () => localStorage.setItem("wn_favs", JSON.stringify(favs));
   const saveRecents = () => localStorage.setItem("wn_recents", JSON.stringify(recents.slice(0, 20)));
   const el = (id) => document.getElementById(id);
+  function bind(id, event, fn) { var n = el(id); if (n) n[event] = fn; }
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
   let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", animId = 0;
   let currentDetail = null;
@@ -58,14 +59,17 @@
     } catch (e) {}
   }
   function pickFemaleVoice() {
-    const voices = speechSynthesis.getVoices() || [];
-    const prefer = [/female/i, /woman/i, /zira/i, /samantha/i, /karen/i, /moira/i, /tessa/i, /fiona/i, /victoria/i, /hazel/i, /susan/i, /linda/i];
-    for (let i = 0; i < prefer.length; i++) {
-      const v = voices.find((x) => prefer[i].test(x.name) || prefer[i].test(x.voiceURI));
-      if (v) return v;
-    }
-    const en = voices.filter((v) => /en/i.test(v.lang));
-    return en.find((v) => /google/i.test(v.name)) || en[0] || voices[0] || null;
+    try {
+      if (!window.speechSynthesis) return null;
+      const voices = speechSynthesis.getVoices() || [];
+      const prefer = [/female/i, /woman/i, /zira/i, /samantha/i, /karen/i, /moira/i, /tessa/i, /fiona/i, /victoria/i, /hazel/i, /susan/i, /linda/i];
+      for (let i = 0; i < prefer.length; i++) {
+        const v = voices.find((x) => prefer[i].test(x.name) || prefer[i].test(x.voiceURI));
+        if (v) return v;
+      }
+      const en = voices.filter((v) => /en/i.test(v.lang));
+      return en.find((v) => /google/i.test(v.name)) || en[0] || voices[0] || null;
+    } catch (e) { return null; }
   }
   function playIntroTheme() {
     return new Promise(function (resolve) {
@@ -120,6 +124,7 @@
     });
   }
   function hideSplash() {
+    try { if (window.__wnKillSplash) window.__wnKillSplash(); } catch (e) {}
     var splash = el("splash");
     if (!splash) return;
     splash.classList.add("hide");
@@ -144,10 +149,12 @@
   let step = 0;
   function renderTutor() {
     const d = TUTOR[step];
-    el("tutor").innerHTML = '<div class="dots">' + TUTOR.map(function (_, i) { return '<i class="' + (i === step ? 'on' : '') + '"></i>'; }).join('') + '</div><h1>' + d.t + '</h1><p>' + d.p + '</p><button class="btn btn-accent" id="tutorNext" style="width:100%">' + (step < TUTOR.length - 1 ? 'Next' : 'Start exploring') + '</button>';
-    el("tutorNext").onclick = function () {
+    var tutor = el("tutor"); if (!tutor) return;
+    tutor.innerHTML = '<div class="dots">' + TUTOR.map(function (_, i) { return '<i class="' + (i === step ? 'on' : '') + '"></i>'; }).join('') + '</div><h1>' + d.t + '</h1><p>' + d.p + '</p><button class="btn btn-accent" id="tutorNext" style="width:100%">' + (step < TUTOR.length - 1 ? 'Next' : 'Start exploring') + '</button>';
+    var next = el("tutorNext");
+    if (next) next.onclick = function () {
       beep(660, 0.05); step++;
-      if (step >= TUTOR.length) { el("overlay").classList.remove("show"); cfg.tut = false; save(); }
+      if (step >= TUTOR.length) { var ov = el("overlay"); if (ov) ov.classList.remove("show"); cfg.tut = false; save(); }
       else renderTutor();
     };
   }
@@ -165,24 +172,34 @@
   function speak(text) {
     if (!cfg.voiceOn || !window.speechSynthesis || !text || text === lastSpoken) return;
     lastSpoken = text;
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = cfg.voiceRate;
-    const voices = speechSynthesis.getVoices();
-    const v = voices.find(function (x) { return x.voiceURI === cfg.voiceURI; }) || pickFemaleVoice() || voices.find(function (x) { return /en-ZA|en-GB|en-US|en-AU|af/i.test(x.lang); }) || voices[0];
-    if (v) u.voice = v;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = cfg.voiceRate;
+      const voices = speechSynthesis.getVoices();
+      const v = voices.find(function (x) { return x.voiceURI === cfg.voiceURI; }) || pickFemaleVoice() || voices.find(function (x) { return /en-ZA|en-GB|en-US|en-AU|af/i.test(x.lang); }) || voices[0];
+      if (v) u.voice = v;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
   }
   function fillVoices() {
     const sel = el("voiceSel"); if (!sel) return;
-    const voices = speechSynthesis.getVoices(); const keep = sel.value || cfg.voiceURI;
-    sel.innerHTML = '<option value="">System default</option>';
-    voices.forEach(function (v) {
-      const o = document.createElement("option"); o.value = v.voiceURI; o.textContent = v.name + " (" + v.lang + ")";
-      if (v.voiceURI === keep) o.selected = true; sel.appendChild(o);
-    });
+    if (!window.speechSynthesis) return;
+    try {
+      const voices = speechSynthesis.getVoices(); const keep = sel.value || cfg.voiceURI;
+      sel.innerHTML = '<option value="">System default</option>';
+      voices.forEach(function (v) {
+        const o = document.createElement("option"); o.value = v.voiceURI; o.textContent = v.name + " (" + v.lang + ")";
+        if (v.voiceURI === keep) o.selected = true; sel.appendChild(o);
+      });
+    } catch (e) {}
   }
-  speechSynthesis.onvoiceschanged = fillVoices; setTimeout(fillVoices, 400); setTimeout(fillVoices, 1500);
+  if (window.speechSynthesis) {
+    try { speechSynthesis.onvoiceschanged = fillVoices; } catch (e) {}
+    setTimeout(fillVoices, 400);
+    setTimeout(fillVoices, 1500);
+  }
   function setPuck(lng, lat, heading) {
+    if (!map) return;
     if (!marker) {
       const n = document.createElement("div");
       n.style.cssText = "width:36px;height:36px;display:grid;place-items:center;filter:drop-shadow(0 2px 6px #000a)";
@@ -203,15 +220,15 @@
       if (!r.ok) return; const j = await r.json();
       const t = j.current && j.current.temperature_2m; const c = j.current && j.current.weather_code;
       const L = { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 61: "Rain", 80: "Showers", 95: "Thunder" };
-      el("weather").textContent = t != null ? Math.round(t) + "° · " + (L[c] || "Weather") : "";
+      var w = el("weather"); if (w) w.textContent = t != null ? Math.round(t) + "° · " + (L[c] || "Weather") : "";
     } catch (e) {}
   }
   function onFix(lng, lat, acc, heading, speed) {
     fix = { lng: lng, lat: lat, acc: acc, heading: heading, speed: speed, at: Date.now() };
     setPuck(lng, lat, heading);
     const sp = speed != null && speed > 0 ? Math.round(speed * (cfg.units === "mi" ? 2.23694 : 3.6)) : 0;
-    el("speed").textContent = String(sp);
-    el("speedUnit").textContent = cfg.units === "mi" ? "mph" : "km/h";
+    var se = el("speed"); if (se) se.textContent = String(sp);
+    var su = el("speedUnit"); if (su) su.textContent = cfg.units === "mi" ? "mph" : "km/h";
     const h = heading != null ? heading : map ? map.getBearing() : 0;
     const needle = el("needle"); if (needle) needle.style.transform = "translateX(-50%) rotate(" + h + "deg)";
     if (follow && map) {
@@ -253,6 +270,7 @@
     }
   }
   function openDetail(item) {
+    if (!map) return;
     currentDetail = item;
     const name = (item.namedetails && item.namedetails.name) || item.display_name.split(",")[0];
     el("detailType").textContent = amenityLabel(item);
@@ -265,22 +283,23 @@
     if (window._tmpMarker) window._tmpMarker.remove();
     window._tmpMarker = new maplibregl.Marker({ color: cfg.accentColor }).setLngLat([lng, lat]).addTo(map);
   }
-  el("btnCloseDetail").onclick = function () {
+  bind("btnCloseDetail", "onclick", function () {
     el("detail").classList.remove("show");
     if (window._tmpMarker) { window._tmpMarker.remove(); window._tmpMarker = null; }
-  };
-  el("btnGoHere").onclick = function () {
+  });
+  bind("btnGoHere", "onclick", function () {
     if (!currentDetail || !fix) { status("Waiting for your location…"); return; }
     routeTo({ lng: +currentDetail.lon, lat: +currentDetail.lat, name: currentDetail.display_name });
     el("detail").classList.remove("show"); beep(700, 0.08);
-  };
-  el("btnFav").onclick = function () {
+  });
+  bind("btnFav", "onclick", function () {
     if (!currentDetail) return;
     favs.unshift({ name: ((currentDetail.namedetails && currentDetail.namedetails.name) || currentDetail.display_name.split(",")[0]), lat: +currentDetail.lat, lng: +currentDetail.lon, at: Date.now() });
     saveFavs(); status("Saved to favourites"); beep(880, 0.07);
-  };
+  });
   async function routeTo(dest) {
     if (!fix) { status("Need GPS fix first"); return; }
+    if (!map) return;
     status("Calculating route…");
     try {
       const url = OSRM + "/route/v1/driving/" + fix.lng + "," + fix.lat + ";" + dest.lng + "," + dest.lat + "?overview=full&geometries=geojson&steps=true";
@@ -304,6 +323,7 @@
     } catch (e) { status("Routing failed — try again."); }
   }
   function drawRoute(coords) {
+    if (!map) return;
     const src = map.getSource("route");
     const geo = { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } };
     if (src) { src.setData(geo); }
@@ -328,8 +348,10 @@
   }
   function clearRoute() {
     session = null;
-    ["route-glow", "route-line", "route-dash"].forEach(function (id) { if (map.getLayer(id)) map.removeLayer(id); });
-    if (map.getSource("route")) map.removeSource("route");
+    if (map) {
+      ["route-glow", "route-line", "route-dash"].forEach(function (id) { if (map.getLayer(id)) map.removeLayer(id); });
+      if (map.getSource("route")) map.removeSource("route");
+    }
     if (animId) cancelAnimationFrame(animId);
     el("routebar").classList.remove("show"); el("journey").classList.remove("show"); el("maneuver").classList.remove("show");
     lastSpoken = "";
@@ -389,6 +411,12 @@
     try { map.resize(); } catch (e) {}
   }
   function initMap() {
+    if (typeof maplibregl === "undefined") {
+      status("Map engine failed to load");
+      hideMapLoading();
+      try { if (window.__wnKillSplash) window.__wnKillSplash(); } catch (e) {}
+      return;
+    }
     const style = STYLES[cfg.mapStyle] || STYLES.dark;
     map = new maplibregl.Map({
       container: "map",
@@ -445,7 +473,7 @@
         onFix(c.longitude, c.latitude, c.accuracy, c.heading, c.speed);
         if (!window._revDone || Date.now() - window._revDone > 45000) {
           window._revDone = Date.now();
-          reverse(c.longitude, c.latitude).then(function (n) { if (n) el("place").textContent = n.split(",")[0]; });
+          reverse(c.longitude, c.latitude).then(function (n) { if (n) { var pl = el("place"); if (pl) pl.textContent = n.split(",")[0]; } });
           weather(c.latitude, c.longitude);
         }
       },
@@ -453,17 +481,17 @@
       { enableHighAccuracy: true, maximumAge: 1500, timeout: 12000 }
     );
   }
-  el("form").onsubmit = function (e) {
+  bind("form", "onsubmit", function (e) {
     e.preventDefault();
     const q = el("q").value.trim();
     if (q) search(q);
-  };
-  el("q").oninput = function () { el("btnClear").hidden = !el("q").value; };
-  el("btnClear").onclick = function () {
+  });
+  bind("q", "oninput", function () { el("btnClear").hidden = !el("q").value; });
+  bind("btnClear", "onclick", function () {
     el("q").value = ""; el("btnClear").hidden = true;
     el("hits").classList.remove("show"); el("hits").innerHTML = "";
-  };
-  el("cats").onclick = function (e) {
+  });
+  bind("cats", "onclick", function (e) {
     const b = e.target.closest("button[data-q]");
     if (!b) return;
     el("cats").querySelectorAll("button").forEach(function (x) { x.classList.remove("active"); });
@@ -472,32 +500,32 @@
     if (fix) query = query + " near " + fix.lat.toFixed(3) + "," + fix.lng.toFixed(3);
     el("q").value = b.textContent.replace(/^[^\w]+/, "").trim();
     search(query); beep(480, 0.04);
-  };
-  el("btnLocate").onclick = function () {
-    if (fix) { map.flyTo({ center: [fix.lng, fix.lat], zoom: 17, pitch: use3d ? cfg.pitch : 0, duration: 900 }); beep(520, 0.05); }
+  });
+  bind("btnLocate", "onclick", function () {
+    if (fix && map) { map.flyTo({ center: [fix.lng, fix.lat], zoom: 17, pitch: use3d ? cfg.pitch : 0, duration: 900 }); beep(520, 0.05); }
     else status("Waiting for GPS…");
-  };
-  el("btnNorth").onclick = function () { map.easeTo({ bearing: 0, duration: 600 }); beep(400, 0.04); };
-  el("btnFollow").onclick = function () { follow = !follow; el("btnFollow").classList.toggle("on", follow); beep(500, 0.04); };
-  el("btn3d").onclick = function () {
+  });
+  bind("btnNorth", "onclick", function () { if (map) map.easeTo({ bearing: 0, duration: 600 }); beep(400, 0.04); });
+  bind("btnFollow", "onclick", function () { follow = !follow; el("btnFollow").classList.toggle("on", follow); beep(500, 0.04); });
+  bind("btn3d", "onclick", function () {
     use3d = !use3d; el("btn3d").classList.toggle("on", use3d);
-    map.easeTo({ pitch: use3d ? cfg.pitch : 0, duration: 700 }); beep(550, 0.04);
-  };
-  el("btnVoice").onclick = function () {
+    if (map) map.easeTo({ pitch: use3d ? cfg.pitch : 0, duration: 700 }); beep(550, 0.04);
+  });
+  bind("btnVoice", "onclick", function () {
     cfg.voiceOn = !cfg.voiceOn; save();
     el("btnVoice").textContent = cfg.voiceOn ? "🔊" : "🔇";
-    if (cfg.voiceOn) speak("Voice guidance on"); else speechSynthesis.cancel();
+    if (cfg.voiceOn) speak("Voice guidance on"); else { try { speechSynthesis.cancel(); } catch (e) {} }
     beep(600, 0.05);
-  };
-  el("btnEnd").onclick = function () { clearRoute(); status("Route ended"); beep(320, 0.08, "triangle"); };
-  el("btnOverview").onclick = function () {
-    if (!session) return;
+  });
+  bind("btnEnd", "onclick", function () { clearRoute(); status("Route ended"); beep(320, 0.08, "triangle"); });
+  bind("btnOverview", "onclick", function () {
+    if (!session || !map) return;
     const b = new maplibregl.LngLatBounds();
     session.coords.forEach(function (c) { b.extend(c); });
     map.fitBounds(b, { padding: 70, pitch: 40, duration: 1200 });
     follow = false; el("btnFollow").classList.remove("on");
-  };
-  el("btnSettings").onclick = function () {
+  });
+  bind("btnSettings", "onclick", function () {
     el("settings").classList.add("show");
     el("mapStyle").value = cfg.mapStyle; el("routeColor").value = cfg.routeColor;
     el("accentColor").value = cfg.accentColor; el("units").value = cfg.units;
@@ -505,8 +533,8 @@
     el("voiceRate").value = cfg.voiceRate; el("voiceOn").checked = cfg.voiceOn;
     el("soundsOn").checked = cfg.soundsOn; el("autoNight").checked = cfg.autoNight;
     el("tutorialAgain").checked = false; fillVoices(); beep(440, 0.04);
-  };
-  el("btnCloseSettings").onclick = function () {
+  });
+  bind("btnCloseSettings", "onclick", function () {
     cfg.mapStyle = el("mapStyle").value; cfg.routeColor = el("routeColor").value;
     cfg.accentColor = el("accentColor").value; cfg.units = el("units").value;
     cfg.pitch = +el("pitch").value; cfg.voiceRate = +el("voiceRate").value;
@@ -525,9 +553,9 @@
       });
     }
     el("settings").classList.remove("show"); beep(500, 0.05);
-  };
-  el("pitch").oninput = function () { el("pitchVal").textContent = el("pitch").value + "°"; };
-  el("btnClearFavs").onclick = function () { favs.length = 0; recents.length = 0; saveFavs(); saveRecents(); status("Cleared"); };
+  });
+  bind("pitch", "oninput", function () { el("pitchVal").textContent = el("pitch").value + "°"; });
+  bind("btnClearFavs", "onclick", function () { favs.length = 0; recents.length = 0; saveFavs(); saveRecents(); status("Cleared"); });
   document.body.addEventListener("touchstart", function once() {
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -535,10 +563,10 @@
     } catch (e) {}
     document.body.removeEventListener("touchstart", once);
   }, { passive: true });
-  setTimeout(function () { runStartupSequence(); }, 200);
-  initMap();
-  startGps();
-  el("btnVoice").textContent = cfg.voiceOn ? "🔊" : "🔇";
+  setTimeout(function () { try { runStartupSequence(); } catch (e) { try { hideSplash(); } catch (x) {} } }, 200);
+  try { initMap(); } catch (e) { status("Map error"); hideMapLoading(); try { hideSplash(); } catch (x) {} }
+  try { startGps(); } catch (e) {}
+  var bv = el("btnVoice"); if (bv) bv.textContent = cfg.voiceOn ? "🔊" : "🔇";
   let first = true;
   const _onFix = onFix;
   onFix = function (lng, lat, acc, heading, speed) {
