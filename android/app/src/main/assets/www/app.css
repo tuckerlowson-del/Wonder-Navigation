@@ -667,3 +667,20 @@ button:active { filter: brightness(1.12); }
 @media (prefers-reduced-motion: reduce) {
   .timeline-sheet { animation:none; }
 }
+
+
+/* Visible development build identifier */
+#hud .brand .build-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 5px;
+  padding: 3px 7px;
+  border: 1px solid rgba(86, 190, 255, .38);
+  border-radius: 999px;
+  background: rgba(37, 139, 207, .16);
+  color: #8bd5ff;
+  font-size: .57rem;
+  font-weight: 800;
+  letter-spacing: .11em;
+  line-height: 1.2;
+}
