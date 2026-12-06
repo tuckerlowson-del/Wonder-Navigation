@@ -11,9 +11,8 @@ android {
         applicationId = "com.wonder.navigation"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
-        // Empty = load embedded map UI from assets. Optional remote override via -PserverUrl=
+        versionCode = 3
+        versionName = "1.2.0"
         val serverUrl = project.findProperty("serverUrl") as String? ?: ""
         buildConfigField("String", "SERVER_URL", "\"${serverUrl.replace("\"", "\\\"")}\"")
     }
