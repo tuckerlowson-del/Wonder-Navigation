@@ -9,6 +9,7 @@ type StyleDoc = {
 };
 
 const SATELLITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const STYLE_TIMEOUT_MS = 12000;
 
 function satelliteStyle(): StyleDoc {
   return {
@@ -26,13 +27,23 @@ function satelliteStyle(): StyleDoc {
   };
 }
 
-export async function buildStyle(id: MapStyleId): Promise<StyleDoc | string> {
+async function fetchStyle(url: string): Promise<StyleDoc | null> {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(STYLE_TIMEOUT_MS) });
+    if (!response.ok) return null;
+    return (await response.json()) as StyleDoc;
+  } catch {
+    return null;
+  }
+}
+
+export async function buildStyle(id: MapStyleId): Promise<StyleDoc> {
   const spec = MAP_STYLES.find((item) => item.id === id) ?? MAP_STYLES[0];
   if (spec.mode === "satellite") return satelliteStyle();
+
   if (spec.mode === "hybrid") {
-    const response = await fetch("https://tiles.openfreemap.org/styles/liberty");
-    if (!response.ok) return satelliteStyle();
-    const liberty = (await response.json()) as StyleDoc;
+    const liberty = await fetchStyle("https://tiles.openfreemap.org/styles/liberty");
+    if (!liberty?.sources?.openmaptiles) return satelliteStyle();
     const layers = liberty.layers.filter((layer) => {
       if (layer.source !== "openmaptiles") return false;
       const sourceLayer = String(layer["source-layer"] ?? "");
@@ -52,7 +63,11 @@ export async function buildStyle(id: MapStyleId): Promise<StyleDoc | string> {
       layers: [{ id: "satellite", type: "raster", source: "satellite" }, ...layers],
     };
   }
-  return spec.url;
+
+  if (!spec.url) return satelliteStyle();
+  const vector = await fetchStyle(spec.url);
+  if (!vector?.sources) return satelliteStyle();
+  return vector;
 }
 
 export function stylePitch(id: MapStyleId) {

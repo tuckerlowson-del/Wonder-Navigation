@@ -1,4 +1,4 @@
-name: Check and build
+name: Wonder Navigation CI
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
 
 jobs:
   web:
+    name: Typecheck, test, and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,7 +15,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+        env:
+          # Build must not require a live database secret in CI
+          DATABASE_URL: ""
