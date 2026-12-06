@@ -13,9 +13,8 @@ android {
         targetSdk = 35
         versionCode = 4
         versionName = "1.3.0"
-        // Override in CI with -PserverUrl=https://your-host
         val serverUrl = project.findProperty("serverUrl") as String? ?: ""
-        buildConfigField("String", "SERVER_URL", "\"${serverUrl.replace(\"\"\", \"\\\\\"\")}\"")
+        buildConfigField("String", "SERVER_URL", "\"${serverUrl.replace(\"\"\", \"\\\"\")}\"")
     }
 
     buildTypes {
@@ -24,7 +23,6 @@ android {
         }
         release {
             isMinifyEnabled = false
-            // No release keystore: CI ships the debug APK artifact.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
