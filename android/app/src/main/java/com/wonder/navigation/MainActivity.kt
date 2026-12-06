@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
         settings.databaseEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         settings.cacheMode = WebSettings.LOAD_DEFAULT
-        settings.userAgentString = settings.userAgentString + " WonderNavigation/1.4"
+        settings.userAgentString = settings.userAgentString + " WonderNavigation/1.4.4"
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         settings.setGeolocationEnabled(true)
         settings.builtInZoomControls = false
