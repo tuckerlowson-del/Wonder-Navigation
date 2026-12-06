@@ -9,27 +9,31 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ProgressBar
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
 
+/**
+ * Wonder Navigation shell.
+ * Loads the embedded map UI from app assets (works offline for the shell;
+ * map tiles / routing / search still need network).
+ */
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
-    private lateinit var status: TextView
 
     private val locationPermission = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { /* WebView geolocation callback handles grant result on next request */ }
+    ) { /* geolocation prompt retries after grant */ }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,12 +51,6 @@ class MainActivity : ComponentActivity() {
                 8,
             )
         }
-        status = TextView(this).apply {
-            setTextColor(Color.parseColor("#9aa3ad"))
-            textSize = 13f
-            setPadding(48, 48, 48, 48)
-            visibility = View.GONE
-        }
         webView = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -62,8 +60,14 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(webView)
         root.addView(progress)
-        root.addView(status)
         setContentView(root)
+
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler(
+                "/",
+                WebViewAssetLoader.AssetsPathHandler(this),
+            )
+            .build()
 
         val settings = webView.settings
         settings.javaScriptEnabled = true
@@ -78,6 +82,7 @@ class MainActivity : ComponentActivity() {
         settings.displayZoomControls = false
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
+        settings.allowFileAccess = true
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(
@@ -93,34 +98,27 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        webView.webViewClient = object : WebViewClient() {
-            override fun onReceivedError(
-                view: WebView?,
-                request: WebResourceRequest?,
-                error: WebResourceError?,
-            ) {
-                if (request?.isForMainFrame == true) {
-                    status.visibility = View.VISIBLE
-                    status.text = buildString {
-                        append("Wonder Navigation could not load the map server.\n\n")
-                        append("URL: ${BuildConfig.SERVER_URL}\n\n")
-                        append("Host the web app, then rebuild the APK with:\n")
-                        append("./gradlew assembleDebug -PserverUrl=https://your-host/\n\n")
-                        append("Or set workflow input server_url on GitHub Actions.")
-                    }
-                }
-            }
-
-            override fun onPageFinished(view: WebView?, url: String?) {
-                status.visibility = View.GONE
+        webView.webViewClient = object : WebViewClientCompat() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? {
+                return assetLoader.shouldInterceptRequest(request.url)
             }
         }
 
         ensureLocationPermission()
-        val url = BuildConfig.SERVER_URL.trim().ifEmpty {
-            "https://example.invalid/wonder-navigation/"
+
+        val remote = BuildConfig.SERVER_URL.trim()
+        val useRemote = remote.startsWith("https://") &&
+            !remote.contains("example.invalid") &&
+            remote != "https://"
+
+        if (useRemote) {
+            webView.loadUrl(remote)
+        } else {
+            webView.loadUrl("https://appassets.androidplatform.net/www/index.html")
         }
-        webView.loadUrl(url)
     }
 
     private fun ensureLocationPermission() {
