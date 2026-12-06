@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#0c0e11"))
+            setBackgroundColor(Color.parseColor("#05070a"))
         }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            setBackgroundColor(Color.parseColor("#0c0e11"))
+            setBackgroundColor(Color.parseColor("#05070a"))
         }
         root.addView(webView)
         root.addView(progress)
@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
         settings.databaseEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         settings.cacheMode = WebSettings.LOAD_DEFAULT
-        settings.userAgentString = settings.userAgentString + " WonderNavigation/1.0"
+        settings.userAgentString = settings.userAgentString + " WonderNavigation/1.4"
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         settings.setGeolocationEnabled(true)
         settings.builtInZoomControls = false
@@ -83,6 +83,9 @@ class MainActivity : ComponentActivity() {
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
         settings.allowFileAccess = true
+        // Force GPU compositing so MapLibre canvas is not a black box
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        webView.setBackgroundColor(Color.parseColor("#05070a"))
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(
