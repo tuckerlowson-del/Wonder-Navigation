@@ -11,8 +11,8 @@ android {
         applicationId = "com.wonder.navigation"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.4.1"
         val serverUrl = (project.findProperty("serverUrl") as String?) ?: ""
         buildConfigField("String", "SERVER_URL", "\"" + serverUrl + "\"")
     }
