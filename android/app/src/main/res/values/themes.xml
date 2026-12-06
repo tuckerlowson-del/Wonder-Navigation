@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.WonderNavigation" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#0c0e11</item>
+        <item name="android:navigationBarColor">#0c0e11</item>
+        <item name="android:windowBackground">#0c0e11</item>
+        <item name="colorPrimary">#c5d4e4</item>
+    </style>
+</resources>
