@@ -1,5 +1,7 @@
 # Wonder Navigation
 
+**Current Android build: DEV BUILD v1.4.4** (debug APK; not Play Store signed).
+
 Phone-first driving map of the real Earth. Streets and places come from OpenStreetMap. Routes come from a public OSRM driving service. Search uses Nominatim. Weather is an Open-Meteo model for the map area. Community hazard reports are stored without an account attached to them.
 
 This repository is primarily the **web** navigation app (MapLibre + OSRM). It also includes an **Android WebView shell** under `android/` so GitHub Actions can produce a **debug APK** you can sideload. That APK is not a from-scratch native map engine and is **not** a Play Store release build.
