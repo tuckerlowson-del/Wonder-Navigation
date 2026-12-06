@@ -193,6 +193,13 @@ export function MapCanvas() {
       });
       map.addControl(new ml.AttributionControl({ compact: true }), "bottom-right");
       try { map.setProjection({ type: "globe" }); } catch { /* globe unavailable */ }
+      const resize = () => { try { map?.resize(); } catch { /* removed */ } };
+      resize();
+      const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resize()) : null;
+      ro?.observe(host.current);
+      stops.push(() => ro?.disconnect());
+      window.addEventListener("orientationchange", resize);
+      stops.push(() => window.removeEventListener("orientationchange", resize));
       map.on("styleimagemissing", (event) => {
         if (!map || map.hasImage(event.id)) return;
         map.addImage(event.id, { width: 1, height: 1, data: new Uint8Array(4) });
@@ -204,7 +211,9 @@ export function MapCanvas() {
       });
       map.on("load", () => {
         if (!map) return;
+        resize();
         ensure(ml);
+        useNav.getState().setMapError(null);
         const fix = useNav.getState().fix;
         map.flyTo({
           center: fix ? [fix.lng, fix.lat] : [28.0524, -26.109],
@@ -280,7 +289,11 @@ export function MapCanvas() {
             void buildStyle(state.settings.mapStyle).then((next) => {
               if (!map || mine !== token) return;
               map.setStyle(next as import("maplibre-gl").StyleSpecification);
-              map.once("style.load", () => { if (map && mine === token) ensure(ml); });
+              map.once("style.load", () => {
+                if (!map || mine !== token) return;
+                map.resize();
+                ensure(ml);
+              });
             });
             return;
           }
