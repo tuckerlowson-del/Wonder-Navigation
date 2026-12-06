@@ -115,7 +115,7 @@
   <div class="field">
     <label>Map style</label>
     <select id="mapStyle">
-      <option value="dark">Night Drive (stable)</option>
+      <option value="dark">Night Drive (OpenStreetMap)</option>
       <option value="night">Night Drive</option>
       <option value="liberty">Day Streets</option>
       <option value="bright">Classic Bright</option>
@@ -201,6 +201,7 @@
       .then(function(){return load('sounds-nav.js').catch(function(){});})
       .then(function(){return load('wn-patch.js');})
       .then(function(){return load('app.js');})
+      .then(function(){return load('wn-app-fix.js').catch(function(){});})
       .then(function(){return load('wn-nav-seq.js').catch(function(){});})
       .catch(function(){
         window.__wnKillSplash&&window.__wnKillSplash();
