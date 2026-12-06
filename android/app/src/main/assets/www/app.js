@@ -27,11 +27,39 @@
   function bind(id, event, fn) { var n = el(id); if (n) n[event] = fn; }
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
   let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", animId = 0, currentDetail = null, audioCtx = null;
+  let userCountry = "za";
+  let routeAlts = [];
   function applyAccent() {
     document.documentElement.style.setProperty("--accent", cfg.accentColor);
     document.documentElement.style.setProperty("--route", cfg.routeColor);
   }
   applyAccent();
+  function sfx(kind) {
+    if (!cfg.soundsOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var ctx = audioCtx, now = ctx.currentTime;
+      function tone(f, t, d, type, g) {
+        var o = ctx.createOscillator(), gn = ctx.createGain();
+        o.type = type || "sine"; o.frequency.value = f; gn.gain.value = 0.0001;
+        o.connect(gn); gn.connect(ctx.destination);
+        var t0 = now + t;
+        gn.gain.linearRampToValueAtTime(g || 0.18, t0 + 0.01);
+        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+        o.start(t0); o.stop(t0 + d + 0.02);
+      }
+      if (kind === "tap") tone(520, 0, 0.05, "sine", 0.08);
+      else if (kind === "search") { tone(440, 0, 0.06); tone(660, 0.07, 0.07); }
+      else if (kind === "navstart") { tone(392, 0, 0.12); tone(523, 0.12, 0.12); tone(659, 0.24, 0.18); tone(784, 0.4, 0.22); }
+      else if (kind === "arrive") { tone(784, 0, 0.15); tone(988, 0.15, 0.2); tone(1175, 0.32, 0.25); }
+      else if (kind === "turn") { tone(600, 0, 0.08); tone(750, 0.08, 0.1); }
+      else if (kind === "error") { tone(220, 0, 0.12, "square", 0.1); tone(180, 0.12, 0.15, "square", 0.08); }
+      else if (kind === "ok") { tone(660, 0, 0.06); tone(880, 0.07, 0.08); }
+      else if (kind === "settings") tone(480, 0, 0.05, "triangle", 0.07);
+      else tone(500, 0, 0.05);
+    } catch (e) {}
+  }
   function beep(freq, dur, type, gain) {
     if (!cfg.soundsOn) return;
     try {
@@ -140,7 +168,7 @@
     }).join("") + '</div><h1>' + d.t + '</h1><p>' + d.p + '</p><button class="btn btn-accent" id="tutorNext" style="width:100%">' + (step < TUTOR.length - 1 ? "Next" : "Start exploring") + "</button>";
     var next = el("tutorNext");
     if (next) next.onclick = function () {
-      beep(660, 0.05); step++;
+      sfx("tap"); step++;
       if (step >= TUTOR.length) { var ov = el("overlay"); if (ov) ov.classList.remove("show"); cfg.tut = false; save(); }
       else renderTutor();
     };
@@ -197,9 +225,13 @@
   }
   async function reverse(lng, lat) {
     try {
-      var r = await fetch(NOM + "/reverse?format=jsonv2&lat=" + lat + "&lon=" + lng + "&zoom=17", { headers: { Accept: "application/json" } });
+      var r = await fetch(NOM + "/reverse?format=jsonv2&lat=" + lat + "&lon=" + lng + "&zoom=17&addressdetails=1", { headers: { Accept: "application/json" } });
       if (!r.ok) return null;
       var j = await r.json();
+      if (j.address) {
+        var cc = (j.address.country_code || "").toLowerCase();
+        if (cc) userCountry = cc;
+      }
       return j.name || j.display_name || null;
     } catch (e) { return null; }
   }
@@ -245,24 +277,49 @@
     if (!q || !q.trim()) return;
     status("Searching…"); el("hits").classList.add("show"); el("hits").innerHTML = "";
     el("routes").classList.remove("show"); el("detail").classList.remove("show");
+    sfx("search");
     try {
-      var url = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(q) + "&limit=12&addressdetails=1&extratags=1&namedetails=1";
+      var raw = q.trim();
+      var cc = userCountry || "za";
+      var viewbox = "";
+      if (fix) {
+        var d = 0.85;
+        viewbox = "&viewbox=" + (fix.lng - d) + "," + (fix.lat + d) + "," + (fix.lng + d) + "," + (fix.lat - d) + "&bounded=0";
+      }
+      var url = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(raw) +
+        "&limit=12&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
       var r = await fetch(url, { headers: { Accept: "application/json" } });
       if (!r.ok) throw new Error("search failed");
       var list = await r.json();
-      if (!list.length) { el("hits").innerHTML = '<div class="row"><small>No results.</small></div>'; status(""); return; }
-      recents.unshift({ q: q.trim(), at: Date.now() }); saveRecents();
+      if (!list.length) {
+        url = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(raw) +
+          "&limit=12&addressdetails=1&extratags=1&namedetails=1" + viewbox;
+        r = await fetch(url, { headers: { Accept: "application/json" } });
+        if (r.ok) list = await r.json();
+      }
+      if (!list.length) { el("hits").innerHTML = '<div class="row"><small>No results in your area. Try a clearer name.</small></div>'; status(""); sfx("error"); return; }
+      list.sort(function (a, b) {
+        var ac = ((a.address && a.address.country_code) || "").toLowerCase() === cc ? 0 : 1;
+        var bc = ((b.address && b.address.country_code) || "").toLowerCase() === cc ? 0 : 1;
+        if (ac !== bc) return ac - bc;
+        if (fix) return Math.hypot((+a.lon)-fix.lng,(+a.lat)-fix.lat) - Math.hypot((+b.lon)-fix.lng,(+b.lat)-fix.lat);
+        return 0;
+      });
+      recents.unshift({ q: raw, at: Date.now() }); saveRecents();
       el("hits").innerHTML = list.map(function (item, i) {
         var name = (item.namedetails && item.namedetails.name) || item.display_name.split(",")[0];
-        return '<button type="button" class="row" data-i="' + i + '"><div class="title">' + escapeHtml(name) + '</div><small>' + escapeHtml(item.display_name) + '</small><span class="tag">' + escapeHtml(amenityLabel(item)) + "</span></button>";
+        var country = (item.address && item.address.country) || "";
+        return '<button type="button" class="row" data-i="' + i + '"><div class="title">' + escapeHtml(name) + '</div><small>' + escapeHtml(item.display_name) + '</small><span class="tag">' + escapeHtml(amenityLabel(item)) + (country ? " · " + escapeHtml(country) : "") + "</span></button>";
       }).join("");
       el("hits").querySelectorAll(".row").forEach(function (btn) {
-        btn.onclick = function () { openDetail(list[+btn.dataset.i]); beep(520, 0.05); };
+        btn.onclick = function () { openDetail(list[+btn.dataset.i]); sfx("tap"); };
       });
-      status(list.length + " places");
+      status(list.length + " places · " + cc.toUpperCase());
+      sfx("ok");
     } catch (e) {
       status("Search unavailable — check connection");
       el("hits").innerHTML = '<div class="row"><small>Network error.</small></div>';
+      sfx("error");
     }
   }
   function openDetail(item) {
@@ -286,37 +343,68 @@
   bind("btnGoHere", "onclick", function () {
     if (!currentDetail || !fix) { status("Waiting for your location…"); return; }
     routeTo({ lng: +currentDetail.lon, lat: +currentDetail.lat, name: currentDetail.display_name });
-    el("detail").classList.remove("show"); beep(700, 0.08);
+    el("detail").classList.remove("show"); sfx("navstart");
   });
   bind("btnFav", "onclick", function () {
     if (!currentDetail) return;
     favs.unshift({ name: ((currentDetail.namedetails && currentDetail.namedetails.name) || currentDetail.display_name.split(",")[0]), lat: +currentDetail.lat, lng: +currentDetail.lon, at: Date.now() });
-    saveFavs(); status("Saved to favourites"); beep(880, 0.07);
+    saveFavs(); status("Saved to favourites"); sfx("ok");
   });
   async function routeTo(dest) {
-    if (!fix) { status("Need GPS fix first"); return; }
+    if (!fix) { status("Need GPS fix first"); sfx("error"); return; }
     if (!map) return;
-    status("Calculating route…");
+    status("Finding best routes…");
     try {
-      var url = OSRM + "/route/v1/driving/" + fix.lng + "," + fix.lat + ";" + dest.lng + "," + dest.lat + "?overview=full&geometries=geojson&steps=true";
+      status("Finding best routes…");
+      sfx("navstart");
+      var url = OSRM + "/route/v1/driving/" + fix.lng + "," + fix.lat + ";" + dest.lng + "," + dest.lat +
+        "?overview=full&geometries=geojson&steps=true&alternatives=true";
       var r = await fetch(url);
       if (!r.ok) throw new Error("route failed");
       var j = await r.json();
       if (!j.routes || !j.routes[0]) throw new Error("no route");
-      var route = j.routes[0];
-      session = { dest: dest, route: route, coords: route.geometry.coordinates, steps: route.legs[0].steps, distance: route.distance, duration: route.duration, startedAt: Date.now() };
+      var alts = j.routes.slice().sort(function(a,b){ return a.duration - b.duration; });
+      var route = alts[0];
+      session = { dest: dest, route: route, coords: route.geometry.coordinates, steps: route.legs[0].steps, distance: route.distance, duration: route.duration, startedAt: Date.now(), altIndex: 0, alts: alts };
       drawRoute(session.coords);
       el("routebar").classList.add("show"); el("journey").classList.add("show"); el("maneuver").classList.add("show");
       el("eta").textContent = fmtDur(route.duration);
-      el("routeSum").textContent = fmtDist(route.distance) + " · " + (dest.name || "Destination").split(",")[0];
+      var hint = alts.length > 1 ? (" · " + alts.length + " routes · fastest") : "";
+      el("routeSum").textContent = fmtDist(route.distance) + " · " + (dest.name || "Destination").split(",")[0] + hint;
       el("jLeft").textContent = fmtDist(route.distance) + " left"; el("jEta").textContent = "ETA " + fmtDur(route.duration);
       el("jFill").style.width = "0%"; el("jDot").style.left = "0%"; status("");
-      speak("Route ready. " + fmtDur(route.duration) + ", " + fmtDist(route.distance) + ".");
+      try { showRouteAlts(); } catch (e) {}
+      speak("Navigation started. " + fmtDur(route.duration) + ", " + fmtDist(route.distance) + ".");
       follow = true; el("btnFollow").classList.add("on");
       var b = new maplibregl.LngLatBounds();
       session.coords.forEach(function (c) { b.extend(c); });
       map.fitBounds(b, { padding: 80, pitch: use3d ? 45 : 0, duration: 1400 });
-    } catch (e) { status("Routing failed — try again."); }
+    } catch (e) { status("Routing failed — try again."); sfx("error"); }
+  }
+  function showRouteAlts() {
+    var box = el("routes");
+    if (!box || !session || !session.alts || session.alts.length < 2) { if (box) box.classList.remove("show"); return; }
+    box.classList.add("show");
+    box.innerHTML = session.alts.map(function (rt, i) {
+      var label = i === 0 ? "Fastest" : ("Alt " + i);
+      var slow = i === 0 ? "" : (" +" + Math.max(1, Math.round((rt.duration - session.alts[0].duration) / 60)) + " min");
+      return '<button type="button" class="row" data-alt="' + i + '"><div class="title">' + label + slow + '</div><small>' + fmtDist(rt.distance) + " · " + fmtDur(rt.duration) + '</small></button>';
+    }).join("");
+    box.querySelectorAll("[data-alt]").forEach(function (btn) {
+      btn.onclick = function () {
+        var i = +btn.dataset.alt;
+        var route = session.alts[i];
+        session.altIndex = i; session.route = route; session.coords = route.geometry.coordinates;
+        session.steps = route.legs[0].steps; session.distance = route.distance; session.duration = route.duration;
+        drawRoute(session.coords);
+        el("eta").textContent = fmtDur(route.duration);
+        el("routeSum").textContent = fmtDist(route.distance) + " · " + (session.dest.name || "Destination").split(",")[0];
+        el("jLeft").textContent = fmtDist(route.distance) + " left";
+        el("jEta").textContent = "ETA " + fmtDur(route.duration);
+        showRouteAlts(); sfx("ok");
+        speak("Switched route. " + fmtDur(route.duration) + ".");
+      };
+    });
   }
   function drawRoute(coords) {
     if (!map) return;
@@ -350,6 +438,7 @@
     }
     if (animId) { try { cancelAnimationFrame(animId); } catch (e) {} try { clearTimeout(animId); } catch (e) {} }
     el("routebar").classList.remove("show"); el("journey").classList.remove("show"); el("maneuver").classList.remove("show");
+    var box = el("routes"); if (box) box.classList.remove("show");
     lastSpoken = "";
   }
   function nearestStep(lng, lat) {
@@ -383,8 +472,8 @@
     var road = step.name || step.ref || "the road";
     var instruction = step.maneuver.instruction || (/left/i.test(type) ? "Turn left" : /right/i.test(type) ? "Turn right" : "Continue") + " onto " + road;
     el("maneuverText").textContent = instruction;
-    if (dist < 80 && dist > 15) speak(instruction);
-    if (remainDist < 40) { speak("You have arrived."); status("Arrived"); setTimeout(clearRoute, 2500); }
+    if (dist < 80 && dist > 15) { speak(instruction); sfx("turn"); }
+    if (remainDist < 40) { speak("You have arrived."); status("Arrived"); sfx("arrive"); setTimeout(clearRoute, 2500); }
   }
   function hideMapLoading() { var ml = el("map-loading"); if (ml) ml.classList.add("hide"); }
   function forceResize() { if (map) try { map.resize(); } catch (e) {} }
@@ -411,7 +500,7 @@
         for (var i = 0; i < srcIds.length; i++) {
           try {
             map.addLayer({
-              id: "wn-3d-buildings", source: srcIds[i], "source-layer": "building", type: "fill-extrusion", minzoom: 14,
+              id: "wn-3d-buildings", source: srcIds[i], "source-layer": "building", type: "fill-extrusion", minzoom: 13,
               paint: {
                 "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], ["get", "height"], 10], 0, "#1c1624", 25, "#2e2438", 60, "#3d2f4a"],
                 "fill-extrusion-height": ["coalesce", ["get", "render_height"], ["get", "height"], 10],
@@ -475,25 +564,25 @@
     var query = b.dataset.q;
     if (fix) query = query + " near " + fix.lat.toFixed(3) + "," + fix.lng.toFixed(3);
     el("q").value = b.textContent.replace(/^[^\w]+/, "").trim();
-    search(query); beep(480, 0.04);
+    search(query); sfx("search");
   });
   bind("btnLocate", "onclick", function () {
-    if (fix && map) { map.flyTo({ center: [fix.lng, fix.lat], zoom: 17, pitch: use3d ? cfg.pitch : 0, duration: 900 }); beep(520, 0.05); }
+    if (fix && map) { map.flyTo({ center: [fix.lng, fix.lat], zoom: 17, pitch: use3d ? cfg.pitch : 0, duration: 900 }); sfx("tap"); }
     else status("Waiting for GPS…");
   });
-  bind("btnNorth", "onclick", function () { if (map) map.easeTo({ bearing: 0, duration: 600 }); beep(400, 0.04); });
-  bind("btnFollow", "onclick", function () { follow = !follow; el("btnFollow").classList.toggle("on", follow); beep(500, 0.04); });
+  bind("btnNorth", "onclick", function () { if (map) map.easeTo({ bearing: 0, duration: 600 }); sfx("tap"); });
+  bind("btnFollow", "onclick", function () { follow = !follow; el("btnFollow").classList.toggle("on", follow); sfx("tap"); });
   bind("btn3d", "onclick", function () {
     use3d = !use3d; el("btn3d").classList.toggle("on", use3d);
-    if (map) map.easeTo({ pitch: use3d ? cfg.pitch : 0, duration: 700 }); beep(550, 0.04);
+    if (map) map.easeTo({ pitch: use3d ? cfg.pitch : 0, duration: 700 }); sfx("tap");
   });
   bind("btnVoice", "onclick", function () {
     cfg.voiceOn = !cfg.voiceOn; save();
-    el("btnVoice").textContent = cfg.voiceOn ? "🔊" : "🔇";
+    el("btnVoice").textContent = cfg.voiceOn ? "ON" : "OFF";
     if (cfg.voiceOn) speak("Voice guidance on"); else try { speechSynthesis.cancel(); } catch (e) {}
-    beep(600, 0.05);
+    sfx("ok");
   });
-  bind("btnEnd", "onclick", function () { clearRoute(); status("Route ended"); beep(320, 0.08, "triangle"); });
+  bind("btnEnd", "onclick", function () { clearRoute(); status("Route ended"); sfx("ok"); });
   bind("btnOverview", "onclick", function () {
     if (!session || !map) return;
     var b = new maplibregl.LngLatBounds();
@@ -508,7 +597,7 @@
     el("pitch").value = cfg.pitch; el("pitchVal").textContent = cfg.pitch + "°";
     el("voiceRate").value = cfg.voiceRate; el("voiceOn").checked = cfg.voiceOn;
     el("soundsOn").checked = cfg.soundsOn; el("autoNight").checked = cfg.autoNight;
-    el("tutorialAgain").checked = false; fillVoices(); beep(440, 0.04);
+    el("tutorialAgain").checked = false; fillVoices(); sfx("settings");
   });
   bind("btnCloseSettings", "onclick", function () {
     cfg.mapStyle = el("mapStyle").value; cfg.routeColor = el("routeColor").value;
@@ -529,14 +618,14 @@
         applyGtaLook();
       });
     }
-    el("settings").classList.remove("show"); beep(500, 0.05);
+    el("settings").classList.remove("show"); sfx("ok");
   });
   bind("pitch", "oninput", function () { el("pitchVal").textContent = el("pitch").value + "°"; });
   bind("btnClearFavs", "onclick", function () { favs.length = 0; recents.length = 0; saveFavs(); saveRecents(); status("Cleared"); });
   setTimeout(function () { try { runStartupSequence(); } catch (e) { try { hideSplash(); } catch (x) {} } }, 200);
   try { initMap(); } catch (e) { status("Map error"); hideMapLoading(); try { hideSplash(); } catch (x) {} }
   try { startGps(); } catch (e) {}
-  var bv = el("btnVoice"); if (bv) bv.textContent = cfg.voiceOn ? "🔊" : "🔇";
+  var bv = el("btnVoice"); if (bv) bv.textContent = cfg.voiceOn ? "ON" : "OFF";
   var first = true;
   var _onFix = onFix;
   onFix = function (lng, lat, acc, heading, speed) {
