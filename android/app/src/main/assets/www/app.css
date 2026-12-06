@@ -1,0 +1,81 @@
+:root {
+  --bg: #0c0e11;
+  --surface: #171b21;
+  --fg: #f3f1ec;
+  --muted: #9aa3ad;
+  --border: #2c333c;
+  --route: #c5d4e4;
+  --danger: #d85a4c;
+  --safe: #07090c;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; }
+#map { position: absolute; inset: 0; }
+#hud {
+  position: absolute; inset: 0; pointer-events: none;
+  display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+}
+.chip-bar { display: flex; gap: 10px; align-items: flex-start; }
+.chip {
+  pointer-events: auto; flex: 1; background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px;
+}
+.chip-title { font-size: 11px; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.chip-sub { font-size: 16px; font-weight: 600; margin-top: 2px; }
+.chip-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.side-tools { display: flex; flex-direction: column; gap: 8px; }
+.side-tools button, .btn-danger, .route-card button, .hit {
+  pointer-events: auto; border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--fg); border-radius: 999px; width: 44px; height: 44px; font-size: 16px;
+}
+.side-tools button.on { border-color: var(--route); color: var(--route); }
+.maneuver {
+  pointer-events: none; margin-top: 10px; display: flex; gap: 12px; align-items: center;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border);
+  border-radius: 16px; padding: 12px 14px; max-width: 420px;
+}
+.maneuver.hidden, .route-bar.hidden, .hits.hidden, .routes.hidden { display: none; }
+#maneuver-icon { font-size: 28px; width: 40px; text-align: center; }
+.maneuver-dist { font-size: 20px; font-weight: 700; }
+.maneuver-text { font-size: 14px; color: var(--muted); }
+.speed-row { margin-top: auto; display: flex; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
+.speed-box {
+  background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border);
+  border-radius: 14px; padding: 10px 14px; min-width: 72px; text-align: center;
+}
+#speed-val { font-size: 28px; font-weight: 700; line-height: 1; }
+.speed-unit { font-size: 11px; color: var(--muted); }
+.limit-ring {
+  width: 52px; height: 52px; border-radius: 50%; border: 3px solid #c44; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--muted); font-weight: 600;
+}
+.route-bar {
+  pointer-events: auto; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border);
+  border-radius: 16px; padding: 12px 14px; margin-bottom: 10px;
+}
+.eta { font-size: 18px; font-weight: 700; }
+.route-sum { font-size: 13px; color: var(--muted); }
+.btn-danger { width: auto; padding: 0 16px; background: var(--danger); border-color: transparent; font-weight: 600; }
+.search-form { pointer-events: auto; }
+#search-input {
+  width: 100%; border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 94%, transparent);
+  color: var(--fg); border-radius: 999px; padding: 14px 18px; font-size: 15px; outline: none;
+}
+.hits, .routes {
+  pointer-events: auto; margin-top: 8px; max-height: 42vh; overflow: auto;
+  background: color-mix(in srgb, var(--surface) 96%, transparent); border: 1px solid var(--border);
+  border-radius: 16px; padding: 6px;
+}
+.hit, .route-card {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--fg);
+  border-radius: 12px; padding: 12px; margin: 0; font-size: 14px;
+}
+.hit:active, .route-card:active { background: #222830; }
+.hit small, .route-card small { display: block; color: var(--muted); margin-top: 2px; }
+.route-card { border-radius: 12px; border: 1px solid var(--border); margin: 6px; width: calc(100% - 12px); }
+.status {
+  pointer-events: none; margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center; min-height: 1em;
+}
+.maplibregl-ctrl-attrib { font-size: 10px !important; }
