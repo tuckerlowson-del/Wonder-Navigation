@@ -393,7 +393,7 @@
       if (!j.routes || !j.routes[0]) throw new Error("no route");
       var alts = j.routes.slice().sort(function(a,b){ return a.duration - b.duration; });
       var route = alts[0];
-      session = { dest: dest, route: route, coords: route.geometry.coordinates, steps: route.legs[0].steps, distance: route.distance, duration: route.duration, startedAt: Date.now(), altIndex: 0, alts: alts, pendingReveal: true, _spoken: {} };
+      session = { dest: dest, route: route, coords: route.geometry.coordinates, steps: route.legs[0].steps, distance: route.distance, duration: route.duration, startedAt: Date.now(), altIndex: 0, alts: alts, pendingReveal: true, currentStep: 0, _spoken: {} };
       window.__wnSession = session;
       el("routebar").classList.add("show"); el("journey").classList.add("show"); el("maneuver").classList.add("show");
       el("eta").textContent = "…";
@@ -425,6 +425,88 @@
       map.addLayer({ id: "route-line", type: "line", source: "route", paint: { "line-color": cfg.routeColor, "line-width": 6, "line-opacity": 0.95 } });
     }
   }
+  function closeTimeline() {
+    var sheet = el("timelineSheet");
+    if (!sheet) return;
+    sheet.classList.remove("show");
+    sheet.setAttribute("aria-hidden", "true");
+  }
+  function renderTimeline() {
+    var list = el("timelineSteps");
+    var summary = el("timelineSummary");
+    if (!list || !session) return;
+    var steps = session.steps || [];
+    if (summary) {
+      summary.textContent = (session.dest && session.dest.name ? session.dest.name.split(",")[0] : "Destination") +
+        " · " + fmtDist(session.distance) + " · " + fmtDur(session.duration);
+    }
+    list.replaceChildren();
+    if (!steps.length) {
+      var empty = document.createElement("p");
+      empty.className = "timeline-empty";
+      empty.textContent = "No turn-by-turn steps were returned for this route.";
+      list.appendChild(empty);
+      return;
+    }
+    steps.forEach(function (step, index) {
+      var maneuver = step.maneuver || {};
+      var type = maneuver.type || "continue";
+      var modifier = (maneuver.modifier || "").replace(/_/g, " ");
+      var road = step.name || "";
+      var title;
+      if (type === "depart") title = "Start your journey";
+      else if (type === "arrive") title = "Arrive at your destination";
+      else if (type === "roundabout" || type === "rotary" || type === "exit roundabout") title = modifier ? "At the roundabout, " + modifier : "Continue through the roundabout";
+      else if (type === "merge") title = modifier ? "Merge " + modifier : "Merge";
+      else if (type === "on ramp") title = "Take the entrance ramp";
+      else if (type === "off ramp") title = "Take the exit ramp";
+      else if (type === "fork") title = modifier ? "Keep " + modifier + " at the fork" : "Keep at the fork";
+      else if (type === "turn" || type === "end of road") title = modifier ? "Turn " + modifier : "Turn";
+      else if (type === "arrive") title = "Arrive at your destination";
+      else title = road ? "Continue on " + road : "Continue straight";
+      var row = document.createElement("article");
+      row.className = "timeline-step" + (index < (session.currentStep || 0) ? " is-done" : "") +
+        (index === (session.currentStep || 0) ? " is-current" : "");
+      var marker = document.createElement("div");
+      marker.className = "timeline-marker";
+      marker.textContent = index < (session.currentStep || 0) ? "✓" : String(index + 1);
+      var body = document.createElement("div");
+      body.className = "timeline-copy";
+      var heading = document.createElement("h3");
+      heading.textContent = title;
+      var detail = document.createElement("p");
+      detail.textContent = road || (type === "arrive" ? "Destination" : "Follow the highlighted route");
+      var distance = document.createElement("span");
+      distance.className = "timeline-distance";
+      distance.textContent = fmtDist(step.distance || 0);
+      body.appendChild(heading);
+      body.appendChild(detail);
+      row.appendChild(marker);
+      row.appendChild(body);
+      row.appendChild(distance);
+      list.appendChild(row);
+    });
+  }
+  function openTimeline() {
+    if (!session) { status("Start a route to view its journey timeline."); sfx("error"); return; }
+    renderTimeline();
+    var sheet = el("timelineSheet");
+    if (sheet) {
+      sheet.classList.add("show");
+      sheet.setAttribute("aria-hidden", "false");
+      sfx("tap");
+    }
+  }
+  function updateTimelineProgress() {
+    var rows = el("timelineSteps");
+    if (!rows || !rows.children.length || !session) return;
+    Array.prototype.forEach.call(rows.children, function (row, index) {
+      row.classList.toggle("is-done", index < (session.currentStep || 0));
+      row.classList.toggle("is-current", index === (session.currentStep || 0));
+      var marker = row.querySelector(".timeline-marker");
+      if (marker) marker.textContent = index < (session.currentStep || 0) ? "✓" : String(index + 1);
+    });
+  }
   function updateGuide(lng, lat) {
     if (!session || !session.steps || session.pendingReveal) return;
     var steps = session.steps;
@@ -436,7 +518,7 @@
     }
     var idx = best;
     if (bestD < 0.00035 && best + 1 < steps.length) idx = best + 1;
-    var step = steps[idx];
+    session.currentStep = idx;\n    updateTimelineProgress();\n    var step = steps[idx];
     if (!step) return;
     var dist = step.distance || 0;
     var type = (step.maneuver && step.maneuver.type) || "";
@@ -549,6 +631,16 @@
     el("routebar").classList.remove("show"); el("journey").classList.remove("show"); el("maneuver").classList.remove("show");
     try { if (map.getLayer("route-line")) map.removeLayer("route-line"); if (map.getLayer("route-glow")) map.removeLayer("route-glow"); if (map.getSource("route")) map.removeSource("route"); } catch (e) {}
     sfx("ok");
+  });
+  bind("btnTimeline", "onclick", openTimeline);
+  bind("btnCloseTimeline", "onclick", closeTimeline);
+  if (el("timelineSheet")) {
+    el("timelineSheet").addEventListener("click", function (event) {
+      if (event.target === el("timelineSheet")) closeTimeline();
+    });
+  }
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") closeTimeline();
   });
   bind("btnOverview", "onclick", function () {
     if (!session || !map) return;
