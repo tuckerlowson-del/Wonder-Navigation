@@ -1091,3 +1091,10 @@ body.route-active #maneuver { margin-top: 4px; }
 .coordinate-sheet h3{margin:4px 0 8px;color:#f3f9ff}
 .coordinate-sheet p#coordinateText{font:700 .95rem ui-monospace,monospace;color:#70e0ff}
 .coordinate-sheet small{display:block;margin-top:8px;color:#aabac8;font-size:.72rem}
+
+/* Privacy-reviewed diagnostics */
+.diagnostic-sheet{position:fixed;inset:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));z-index:75;display:flex;flex-direction:column;gap:10px;max-height:none;overflow:auto;padding:18px;border:1px solid rgba(90,190,220,.32);border-radius:20px;background:rgba(8,20,33,.98);box-shadow:0 16px 44px rgba(0,0,0,.48)}
+.diagnostic-sheet[hidden]{display:none!important}
+.diagnostic-sheet h3{margin:0;color:#f3f9ff}
+.diagnostic-sheet p{margin:0;color:#b8c8d5;font-size:.78rem;line-height:1.5}
+.diagnostic-sheet pre{flex:1;min-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:12px;background:rgba(2,10,18,.78);color:#d7e9f5;font: .72rem/1.55 ui-monospace,monospace}
