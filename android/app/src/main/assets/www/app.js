@@ -388,17 +388,21 @@
     return tokens.length ? overlap / tokens.length : 0;
   }
   function placeDistance(item) { return fix ? metersBetween(fix.lng, fix.lat, +item.lon, +item.lat) : Infinity; }
-  function sortNearbyFirst(list, raw) {
+  function sortNearbyFirst(list, raw, exactMatchFirst) {
     return list.sort(function (a, b) {
       var da = placeDistance(a), db = placeDistance(b);
+      var ra = placeRelevance(a, raw), rb = placeRelevance(b, raw);
+      // Wider searches prioritise a strong name match before proximity.
+      // Nearby mode remains distance-first so a close branch is not buried.
+      if (exactMatchFirst && Math.abs(ra - rb) >= 0.35) return rb - ra;
       if (Math.abs(da - db) > 80) return da - db;
-      return placeRelevance(b, raw) - placeRelevance(a, raw) || da - db;
+      return rb - ra || da - db;
     });
   }
   function overpassPlace(element) {
     var tags = element.tags || {}, center = element.center || element;
     if (center.lat == null || center.lon == null) return null;
-    var name = tags.brand || tags.name || tags.operator || tags.amenity || tags.shop || tags.tourism || "Place";
+    var name = tags.name || tags.brand || tags.operator || tags.amenity || tags.shop || tags.tourism || "Place";
     var address = { road: tags["addr:street"] || "", suburb: tags["addr:suburb"] || "", city: tags["addr:city"] || "", state: tags["addr:state"] || "", country: tags["addr:country"] || "South Africa" };
     var display = [name, address.road, address.suburb, address.city, address.state, address.country].filter(Boolean).join(", ");
     var mainKey = Object.keys(tags).find(function (k) { return ["amenity","shop","tourism","leisure","office","healthcare","highway","place"].indexOf(k) >= 0; }) || "place";
@@ -483,7 +487,7 @@
         if (!r.ok) throw new Error("Photon HTTP " + r.status);
         return r.json();
       }).then(function (data) {
-        return (data.features || []).map(photonPlace).filter(Boolean).filter(function (x) { return !cc || !x.address.country_code || x.address.country_code === cc; });
+        return (data.features || []).map(photonPlace).filter(Boolean).filter(function (x) { return wide || !cc || !x.address.country_code || x.address.country_code === cc; });
       }).catch(function (error) { console.warn("Photon search:", error); return []; });
       var normalizedSearch = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
       var usavePhotonPromise = normalizedSearch === "usave" || normalizedSearch === "shopriteusave"
@@ -494,7 +498,8 @@
         : Promise.resolve([]);
       var d = fix && !wide ? 0.027 : null;
       var viewbox = d != null ? "&viewbox=" + (fix.lng-d) + "," + (fix.lat+d) + "," + (fix.lng+d) + "," + (fix.lat-d) + "&bounded=1" : "";
-      var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) + "&limit=25&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
+      var countryFilter = wide ? "" : "&countrycodes=" + encodeURIComponent(cc);
+      var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) + "&limit=25&addressdetails=1&extratags=1&namedetails=1" + countryFilter + viewbox;
       var nomPromise = fetch(nomUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6500) }).then(function (r) {
         if (!r.ok) throw new Error("Nominatim HTTP " + r.status);
         return r.json();
@@ -503,7 +508,7 @@
       function renderResults() {
         if (requestId !== searchRequestId) return;
         if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 3000; });
-        sortNearbyFirst(list, raw);
+        sortNearbyFirst(list, raw, wide);
         if (!list.length) return;
         el("hits").innerHTML = list.slice(0, 30).map(function (item, i) {
           var name = getPlaceName(item), country = (item.address && item.address.country) || "";
