@@ -1456,7 +1456,7 @@
         button.onclick = function () {
           closeHistory();
           if (item.kind === "search") { el("q").value = item.label; search(item.label); }
-          else if (item.kind === "trip" && item.lat != null) routeTo({ lat: +item.lat, lng: +item.lng, name: item.label });
+          else if (item.kind === "trip" && item.lat != null) routeTo({ lat: +item.lat, lng: +item.lng, name: item.label, stops: Array.isArray(item.stops) ? item.stops : [] });
           else if (item.kind === "saved" || item.kind === "favourite") openDetail(item);
           else if (item.lat != null && map) map.flyTo({ center: [+item.lng, +item.lat], zoom: 16, duration: 850 });
           sfx("tap");
@@ -1916,7 +1916,18 @@
   bind("btn3d", "onclick", function () { use3d = !use3d; el("btn3d").classList.toggle("on", use3d); if (map) map.easeTo({ pitch: use3d ? cfg.pitch : 0, duration: 600 }); });
   bind("btnVoice", "onclick", function () { cfg.voiceOn = !cfg.voiceOn; save(); sfx("ok"); speak(cfg.voiceOn ? "Voice on" : "Voice off"); });
   bind("btnEnd", "onclick", function () {
-    if (session) { tripHistory.unshift({ name: session.dest && session.dest.name || "Destination", lat: session.dest && session.dest.lat, lng: session.dest && session.dest.lng, startedAt: session.startedAt, endedAt: Date.now(), distance: session.distance, duration: session.duration }); saveTrips(); }
+    if (session) { tripHistory.unshift({
+        name: session.dest && session.dest.name || "Destination",
+        lat: session.dest && session.dest.lat,
+        lng: session.dest && session.dest.lng,
+        stops: (session.stops || []).map(function (stop) {
+          return { name: stop.name, lat: stop.lat, lng: stop.lng, display_name: stop.display_name || "" };
+        }),
+        startedAt: session.startedAt,
+        endedAt: Date.now(),
+        distance: session.distance,
+        duration: session.duration
+      }); saveTrips(); }
     session = null; window.__wnSession = null;
     document.body.classList.remove("route-active");
     el("routebar").classList.remove("show"); el("journey").classList.remove("show"); el("maneuver").classList.remove("show");
