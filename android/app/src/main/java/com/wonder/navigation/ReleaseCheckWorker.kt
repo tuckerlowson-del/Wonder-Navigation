@@ -50,9 +50,13 @@ class ReleaseCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             for (i in 0 until releases.length()) {
                 val release = releases.getJSONObject(i)
                 val tag = release.optString("tag_name")
+                val assets = release.optJSONArray("assets")
+                val hasApk = assets != null && (0 until assets.length()).any { index ->
+                    assets.getJSONObject(index).optString("name").endsWith(".apk", ignoreCase = true)
+                }
                 if (!release.optBoolean("draft", false) &&
                     release.optBoolean("prerelease", false) &&
-                    Regex("^v\\d+\\.\\d+\\.\\d+$").matches(tag)) {
+                    Regex("^v\\d+\\.\\d+\\.\\d+$").matches(tag) && hasApk) {
                     latestTag = tag
                     releaseUrl = release.optString("html_url")
                     break
@@ -61,8 +65,12 @@ class ReleaseCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             if (latestTag.isNullOrBlank() || releaseUrl.isNullOrBlank()) return Result.success()
             val installed = applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0).versionName.orEmpty()
             val installedVersion = Regex("(\\d+)\\.(\\d+)\\.(\\d+)").find(installed)?.value ?: "0.0.0"
-            if (compareVersions(latestTag.removePrefix("v"), installedVersion) > 0) {
-                showUpdateNotification(latestTag, releaseUrl)
+            val preferences = applicationContext.getSharedPreferences("wonder_navigation_updates", Context.MODE_PRIVATE)
+            val alreadyNotified = preferences.getString("last_notified_release", null) == latestTag
+            if (!alreadyNotified && compareVersions(latestTag.removePrefix("v"), installedVersion) > 0) {
+                if (showUpdateNotification(latestTag, releaseUrl)) {
+                    preferences.edit().putString("last_notified_release", latestTag).apply()
+                }
             }
             Result.success()
         } catch (_: Exception) {
@@ -82,7 +90,7 @@ class ReleaseCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         return 0
     }
 
-    private fun showUpdateNotification(tag: String, url: String) {
+    private fun showUpdateNotification(tag: String, url: String): Boolean {
         UpdateNotifications.createChannel(applicationContext)
         val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
         val pending = PendingIntent.getActivity(
@@ -100,8 +108,10 @@ class ReleaseCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             .build()
         try {
             NotificationManagerCompat.from(applicationContext).notify(4104, notification)
+            return true
         } catch (_: SecurityException) {
             // Notifications are disabled by the user or permission has not been granted.
+            return false
         }
     }
 }
