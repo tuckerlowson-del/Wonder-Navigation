@@ -245,11 +245,16 @@ export function Hud({ drive }: { drive: DriveState }) {
             <>
               <p className="font-mono text-4xl leading-none font-medium text-fg tabular-nums">{speed == null ? "–" : speed}</p>
               <p className="mt-1 text-xs text-muted">{unit}</p>
+              {drive.guide?.overLimit != null && drive.guide.overLimit > 6 ? (
+                <p role="status" className="mt-2 max-w-[11rem] text-xs font-semibold text-danger">
+                  You are going {drive.guide.overLimit} km/h above the speed limit
+                </p>
+              ) : null}
             </>
           )}
         </div>
         <div
-          className="pointer-events-auto grid h-14 w-14 place-items-center rounded-full border-2 border-danger bg-surface text-fg"
+          className={`pointer-events-auto grid h-14 w-14 place-items-center rounded-full border-2 ${drive.guide?.overLimit != null && drive.guide.overLimit > 6 ? "border-danger" : "border-border"} bg-surface text-fg`}
           aria-label={limit ? `Mapped limit ${limit}` : "No mapped speed limit"}
         >
           <span className="font-mono text-sm font-medium tabular-nums">{limit ?? "–"}</span>
