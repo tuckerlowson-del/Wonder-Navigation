@@ -1190,11 +1190,31 @@
   function hideMapLoading() {
     var ml = el("map-loading"); if (ml) ml.classList.add("hide");
   }
+  function effectiveStyleId() {
+    if (!cfg.autoNight || !["dark", "night", "bright", "liberty", "vector", "city3d", "demo"].includes(cfg.mapStyle)) return cfg.mapStyle;
+    var hour = new Date().getHours();
+    return hour >= 19 || hour < 6 ? "dark" : "bright";
+  }
+  function applyAutoNightStyle() {
+    if (!map) return;
+    var nextId = effectiveStyleId();
+    if (window.__novanavEffectiveStyle === nextId) return;
+    window.__novanavEffectiveStyle = nextId;
+    map.setStyle(STYLES[nextId] || DARK_STYLE);
+    map.once("style.load", function () {
+      applyMapVisuals();
+      if (session && session.coords) drawRoute(session.coords);
+    });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) applyAutoNightStyle();
+  });
+  window.addEventListener("focus", applyAutoNightStyle);
   function initMap() {
     if (typeof maplibregl === "undefined") { status("Map library missing"); return; }
     map = new maplibregl.Map({
       container: "map",
-      style: STYLES[cfg.mapStyle] || DARK_STYLE,
+      style: STYLES[effectiveStyleId()] || DARK_STYLE,
       center: [28.0473, -26.2041],
       zoom: 12.5,
       pitch: cfg.pitch,
@@ -1206,6 +1226,7 @@
       antialias: false
     });
     window.__wnMap = map;
+    window.__novanavEffectiveStyle = effectiveStyleId();
     // The app has its own HUD controls; omit MapLibre's extra floating control panel.
     var mapReady = false;
     map.on("style.load", function () {
@@ -1293,7 +1314,8 @@
   });
   bind("btnCloseSettings", "onclick", function () {
     var nextStyle = el("mapStyle").value;
-    var styleChanged = nextStyle !== cfg.mapStyle;
+    var nextAutoNight = el("autoNight").checked;
+    var styleChanged = nextStyle !== cfg.mapStyle || nextAutoNight !== cfg.autoNight;
     var nextBuildings3d = el("buildings3d") ? el("buildings3d").checked : cfg.buildings3d;
     var nextBuildingLabels = el("buildingLabels") ? el("buildingLabels").checked : cfg.buildingLabels;
     var visualsChanged = nextBuildings3d !== cfg.buildings3d || nextBuildingLabels !== cfg.buildingLabels;
@@ -1312,11 +1334,13 @@
     cfg.voiceURI = el("voiceSel").value;
     cfg.fuelConsumption = Math.max(3, Math.min(30, Number(el("fuelConsumption").value) || 8));
     cfg.fuelPriceZar = Math.max(1, Math.min(80, Number(el("fuelPriceZar").value) || 24.5));
-    cfg.autoNight = el("autoNight").checked;
+    cfg.autoNight = nextAutoNight;
     cfg.tut = el("tutorialAgain").checked;
     applyAccent();
     if (styleChanged && map) {
-      map.setStyle(STYLES[cfg.mapStyle] || DARK_STYLE);
+      var effectiveId = effectiveStyleId();
+      window.__novanavEffectiveStyle = effectiveId;
+      map.setStyle(STYLES[effectiveId] || DARK_STYLE);
       map.once("style.load", function () {
         applyMapVisuals();
         if (session && session.coords) drawRoute(session.coords);
