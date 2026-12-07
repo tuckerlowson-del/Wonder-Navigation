@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Wonder Navigation</string>
+    <string name="app_name">NovaNav</string>
+    <string name="app_full_name">NovaNav by Novera Technologies</string>
+    <string name="company_name">Novera Technologies</string>
 </resources>
