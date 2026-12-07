@@ -330,6 +330,7 @@
   };
   function amenityLabel(item) {
     var tags = item.extratags || {};
+    if (item && item.category) return String(item.category).replace(/_/g, " ");
     if (tags.brand) return tags.brand;
     if (tags.operator) return tags.operator;
     if (tags.amenity) return tags.amenity.replace(/_/g, " ");
@@ -705,9 +706,12 @@
     ].filter(Boolean);
     var reviewQuery = name + " " + (item.display_name || "");
     var reviewUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(reviewQuery);
+    var reviewSection = item.source === "Device location"
+      ? '<div class="place-reviews"><b>Reviews unavailable</b><span>This saved item contains coordinates only; no business listing or review source was verified.</span></div>'
+      : '<div class="place-reviews"><b>Ratings & reviews</b><span>Open the matching Google Maps listing to see its current public rating and visitor reviews. NovaNav does not copy or display Google review data.</span><a class="review-link" href="' + reviewUrl + '" target="_blank" rel="noopener noreferrer">Open review source ↗</a></div>';
     el("detailMeta").innerHTML = '<div class="place-facts"><span class="place-source">' + escapeHtml(item.source || "Place details · OpenStreetMap") + '</span>' +
       facts.map(function (fact) { return '<div class="place-fact"><b>' + escapeHtml(fact[0]) + '</b><span>' + escapeHtml(fact[1]) + '</span></div>'; }).join("") +
-      '<div class="place-reviews"><b>Ratings & reviews</b><span>Open the matching Google Maps listing to see its current public rating and visitor reviews. NovaNav does not invent or display unverified scores.</span><a class="review-link" href="' + reviewUrl + '" target="_blank" rel="noopener noreferrer">See ratings & reviews ↗</a></div></div>';
+      reviewSection + '</div>';
     loadPlaceImage(item, token);
     el("detail").classList.add("show"); el("hits").classList.remove("show");
     var lng = Number(item.lon != null ? item.lon : item.lng), lat = Number(item.lat);
@@ -985,10 +989,13 @@
   }
   function setSavedPlace(kind, item) {
     if (!item || !Number.isFinite(+item.lat) || !Number.isFinite(+(item.lng != null ? item.lng : item.lon))) { status("Choose a valid place first"); sfx("error"); return; }
-    var value = { name: item.name || (kind === "home" ? "Home" : "Work"), lat: +item.lat, lng: +(item.lng != null ? item.lng : item.lon), savedAt: Date.now() };
+    var value = placeSnapshot(item);
+    value.name = item.name || (kind === "home" ? "Home" : "Work");
+    value.savedAt = Date.now();
+    if (!item.display_name && !item.extratags) value.source = "Device location";
     if (kind === "home") savedHome = value; else savedWork = value;
     saveHomeWork(); renderSavedShortcuts();
-    status((kind === "home" ? "Home" : "Work") + " location saved on this device"); sfx("ok");
+    status((kind === "home" ? "Home" : "Work") + " location saved with cached details"); sfx("ok");
   }
   function renderSavedShortcuts() {
     var h = el("btnHomeShortcut"), w = el("btnWorkShortcut");
@@ -1021,6 +1028,7 @@
           closeHistory();
           if (item.kind === "search") { el("q").value = item.label; search(item.label); }
           else if (item.kind === "trip" && item.lat != null) routeTo({ lat: +item.lat, lng: +item.lng, name: item.label });
+          else if (item.kind === "saved" || item.kind === "favourite") openDetail(item);
           else if (item.lat != null && map) map.flyTo({ center: [+item.lng, +item.lat], zoom: 16, duration: 850 });
           sfx("tap");
         };
