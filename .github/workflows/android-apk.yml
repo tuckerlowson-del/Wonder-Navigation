@@ -1,5 +1,9 @@
 name: Build Android APK
 
+concurrency:
+  group: wonder-navigation-android-apk
+  cancel-in-progress: false
+
 on:
   push:
     branches: [main]
@@ -48,7 +52,11 @@ jobs:
 
       - name: Set automatic DEV build number
         run: |
-          BUILD_VERSION="1.4.${GITHUB_RUN_NUMBER}"
+          git fetch --force --tags
+          LAST_PATCH=$(git tag --list 'v1.4.*' | sed -nE 's/^v1\.4\.([0-9]+)$/\1/p' | awk '$1 < 80' | sort -n | tail -1)
+          LAST_PATCH=${LAST_PATCH:-4}
+          NEXT_PATCH=$((LAST_PATCH + 1))
+          BUILD_VERSION="1.4.${NEXT_PATCH}"
           echo "build_version=$BUILD_VERSION" >> "$GITHUB_OUTPUT"
           sed -i "s/DEV BUILD v1.4.4/DEV BUILD v${BUILD_VERSION}/g" android/app/src/main/assets/www/index.html
         id: version
