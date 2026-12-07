@@ -239,6 +239,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         @JavascriptInterface fun stopSpeech() { runOnUiThread { tts?.stop() } }
+        @JavascriptInterface fun installTtsVoiceData() {
+            if (!isTrustedLocalPage()) return
+            runOnUiThread { runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) } }
+        }
         @JavascriptInterface fun shareText(text: String) {
             if (!isTrustedLocalPage()) return
             runOnUiThread {
