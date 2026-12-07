@@ -883,6 +883,23 @@
       window._tmpMarker = new maplibregl.Marker({ color: cfg.accentColor }).setLngLat([lng, lat]).addTo(map);
     }
   }
+  bind("btnCloseCoordinates", "onclick", function () {
+    el("coordinateSheet").hidden = true;
+    if (window._coordinateMarker) { window._coordinateMarker.remove(); window._coordinateMarker = null; }
+  });
+  bind("btnCopyCoordinates", "onclick", async function () {
+    var point = window.__novanavPinnedCoordinates;
+    if (!point) return;
+    var value = point.lat.toFixed(6) + ", " + point.lng.toFixed(6);
+    try { await navigator.clipboard.writeText(value); status("Coordinates copied"); }
+    catch (error) { status("Clipboard is unavailable on this device"); }
+  });
+  bind("btnRouteToCoordinates", "onclick", function () {
+    var point = window.__novanavPinnedCoordinates;
+    if (!point) return;
+    el("coordinateSheet").hidden = true;
+    routeTo({ lat: point.lat, lng: point.lng, name: "Pinned coordinates" });
+  });
   bind("btnCloseDetail", "onclick", function () {
     el("detail").classList.remove("show");
     if (window._tmpMarker) { window._tmpMarker.remove(); window._tmpMarker = null; }
@@ -1484,6 +1501,15 @@
     });
     window.__wnMap = map;
     window.__novanavEffectiveStyle = effectiveStyleId();
+    if (maplibregl.ScaleControl) map.addControl(new maplibregl.ScaleControl({ maxWidth: 110, unit: "metric" }), "bottom-left");
+    map.on("contextmenu", function (event) {
+      var point = { lat: event.lngLat.lat, lng: event.lngLat.lng };
+      window.__novanavPinnedCoordinates = point;
+      el("coordinateText").textContent = point.lat.toFixed(6) + ", " + point.lng.toFixed(6);
+      el("coordinateSheet").hidden = false;
+      if (window._coordinateMarker) window._coordinateMarker.remove();
+      window._coordinateMarker = new maplibregl.Marker({ color: cfg.accentColor }).setLngLat([point.lng, point.lat]).addTo(map);
+    });
     // The app has its own HUD controls; omit MapLibre's extra floating control panel.
     var mapReady = false;
     map.on("style.load", function () {
@@ -1499,7 +1525,8 @@
     });
     map.on("error", function (event) {
       var message = event && event.error && event.error.message ? event.error.message : "Unknown map error";
-      console.warn("[Wonder Navigation] Map error:", message);
+      console.warn("[NovaNav] Map error:", message);
+      window.__NOVANAV_LAST_MAP_ERROR = String(message).slice(0, 180);
       if (!mapReady) status("Map is still loading. Check your internet connection.");
     });
     setTimeout(function () {
