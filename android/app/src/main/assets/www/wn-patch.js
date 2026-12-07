@@ -2,12 +2,12 @@
   try {
     if (typeof maplibregl === "undefined" || maplibregl.__wnWrapped) return;
 
-    // Multi-provider free dark basemap.
-    // ESRI is very reliable inside Android WebView; Carto/OSM-DE as extras.
-    // ArcGIS tile path is {z}/{y}/{x} (y before x).
+    // ZERO API KEYS. Carto was watermarking "API KEY REQUIRED" — do not use it.
+    // Esri ArcGIS public tile services + OSM Germany only.
+    // ArcGIS tile template is {z}/{y}/{x}.
     var NOVANAV_DARK = {
       version: 8,
-      name: "NovaNav Dark Multi",
+      name: "NovaNav Free Dark",
       sources: {
         esri_dark: {
           type: "raster",
@@ -16,19 +16,17 @@
             "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
           ],
           tileSize: 256,
-          attribution: "© Esri",
+          attribution: "Tiles © Esri",
           maxzoom: 16
         },
-        carto: {
+        esri_ref: {
           type: "raster",
           tiles: [
-            "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-            "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-            "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
+            "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
           ],
           tileSize: 256,
-          attribution: "© OpenStreetMap © CARTO",
-          maxzoom: 19
+          attribution: "Labels © Esri",
+          maxzoom: 16
         },
         osmde: {
           type: "raster",
@@ -36,7 +34,7 @@
             "https://tile.openstreetmap.de/{z}/{x}/{y}.png"
           ],
           tileSize: 256,
-          attribution: "© OpenStreetMap",
+          attribution: "© OpenStreetMap contributors",
           maxzoom: 19
         }
       },
@@ -46,13 +44,13 @@
           id: "esri_dark",
           type: "raster",
           source: "esri_dark",
-          paint: { "raster-opacity": 1, "raster-brightness-min": 0.05, "raster-contrast": 0.1 }
+          paint: { "raster-opacity": 1 }
         },
         {
-          id: "carto",
+          id: "esri_ref",
           type: "raster",
-          source: "carto",
-          paint: { "raster-opacity": 0.85, "raster-saturation": -0.35 }
+          source: "esri_ref",
+          paint: { "raster-opacity": 0.95 }
         }
       ]
     };
@@ -69,7 +67,6 @@
       options.failIfMajorPerformanceCaveat = false;
       options.antialias = true;
       options.maxZoom = 19;
-      // Default to Johannesburg until GPS arrives
       if (!options.center) options.center = [28.0473, -26.2041];
       if (options.zoom == null) options.zoom = 12.2;
       if (options.pitch == null) options.pitch = 48;
@@ -102,7 +99,6 @@
         ensureVisible();
         var status = document.getElementById("status");
         if (status) status.textContent = "";
-        // Keep resizing for a few seconds while Android layout settles
         var ticks = 0;
         var iv = setInterval(function () {
           ticks++;
@@ -114,7 +110,6 @@
       map.on("error", function (event) {
         var error = event && event.error;
         if (error) console.warn("[NovaNav] Map error:", error.message || error);
-        // Never leave a blank forever
         hideLoading();
       });
 
@@ -132,7 +127,6 @@
         } catch (e) {}
       }
 
-      // Hard safety net
       setTimeout(hideLoading, 5000);
       setTimeout(ensureVisible, 800);
       setTimeout(ensureVisible, 2000);
