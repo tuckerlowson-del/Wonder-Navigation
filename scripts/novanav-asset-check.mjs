@@ -24,6 +24,14 @@ assert(provider.includes("window.__NOVANAV_MAP_STYLES"), "The central map style 
 assert(provider.includes("Imagery © Esri") && provider.includes("Reference © Esri"), "Satellite/hybrid imagery attribution is missing.");
 assert(provider.includes("keyRequired: false"), "The map provider registry must document its no-key configuration.");
 assert(gradle.includes('applicationId = "com.wonder.navigation"'), "The Android application ID must remain unchanged.");
+const htmlIds = new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map((match) => match[1]));
+const dynamicIds = new Set(["tutorNext"]); // Injected by the welcome-guide renderer.
+const referencedIds = new Set([...app.matchAll(/\\bel\\("([^"]+)"\\)/g)].map((match) => match[1]));
+const missingIds = [...referencedIds].filter((id) => !htmlIds.has(id) && !dynamicIds.has(id));
+assert.deepEqual(missingIds, [], "Every app.js element reference must exist in the bundled HTML or be explicitly dynamic.");
+for (const id of ["tutorialAgain", "detailMeta", "detailPhoto", "detailPhotoImg", "detailPhotoCredit"]) {
+  assert(htmlIds.has(id), `Required Android UI element #${id} is missing.`);
+}
 
 const forbidden = /https?:\/\/[^\s"'\x60]*(?:basemaps\.cartocdn\.com|maptiler\.com|api\.mapbox\.com|tiles\.stadia\.maps)/i;
 const activeFiles = [
