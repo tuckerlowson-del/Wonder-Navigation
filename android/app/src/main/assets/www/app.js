@@ -582,15 +582,23 @@
 
     var name = getPlaceName(item);
     var address = item.address || {};
-    var area = address.suburb || address.city || address.town || address.state || "";
+    var area = address.suburb || address.city || address.town || address.village || "";
     var brand = (item.extratags && (item.extratags.brand || item.extratags.operator)) || name;
+    var stopWords = ["the", "and", "shop", "store", "restaurant", "cafe", "coffee", "supermarket", "mall", "fuel", "station", "south", "africa", "limited"];
     var tokens = [...new Set((String(brand) + " " + String(name)).toLowerCase()
       .replace(/[^a-z0-9]+/g, " ").split(/\s+/)
-      .filter(function (word) { return word.length >= 3 && !["the", "and", "shop", "store", "restaurant", "cafe", "coffee", "supermarket", "mall", "fuel", "station", "south", "africa", "limited"].includes(word); }))];
-    if (!tokens.length) return;
+      .filter(function (word) { return word.length >= 3 && !stopWords.includes(word); }))];
+    var areaTokens = [...new Set(String(area).toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/)
+      .filter(function (word) { return word.length >= 3 && !stopWords.includes(word); }))];
+    var directCommons = item.extratags && item.extratags.wikimedia_commons ? String(item.extratags.wikimedia_commons) : "";
+    var directTokens = directCommons.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter(function (word) { return word.length >= 3; });
+    if (!tokens.length && !directTokens.length) return;
     function matchesTitle(value) {
       var normalized = String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ");
-      return tokens.some(function (word) { return normalized.includes(word); });
+      if (directTokens.length && directTokens.some(function (word) { return normalized.includes(word); })) return true;
+      var nameMatch = tokens.some(function (word) { return normalized.includes(word); });
+      var areaMatch = !areaTokens.length || areaTokens.some(function (word) { return normalized.includes(word); });
+      return nameMatch && areaMatch;
     }
     function plainText(value) {
       var node = document.createElement("div");
@@ -632,7 +640,7 @@
     try {
       // Wikimedia Commons results are accepted only with a matching title and
       // explicit reusable license metadata.
-      var queries = [brand + " " + area, name + " " + area].filter(Boolean);
+      var queries = [directCommons.replace(/^File:/i, ""), brand + " " + area, name + " " + area].filter(Boolean);
       for (var q = 0; q < queries.length; q++) {
         var endpoint = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(queries[q]) +
           "&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1000&format=json&origin=*";
