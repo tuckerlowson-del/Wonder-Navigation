@@ -19,6 +19,12 @@ jobs:
         run: npm ci
       - name: Bundle MapLibre for Android asset validation
         run: node scripts/prepare-android-webview.mjs
+      - name: Lint
+        run: npm run lint
+      - name: Check auth invariants
+        run: npm run check:auth
+      - name: Check bundled Android assets
+        run: npm run check:android-assets
       - name: Typecheck
         run: npm run typecheck
       - name: Validate Android WebView JavaScript syntax
