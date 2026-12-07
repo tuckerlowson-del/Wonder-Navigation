@@ -1,17 +1,9 @@
 (function () {
   const OSRM = "https://router.project-osrm.org";
   const NOM = "https://nominatim.openstreetmap.org";
-  // Use OpenFreeMap hosted styles: no CARTO account or API key is required.
-  const DARK_STYLE = "https://tiles.openfreemap.org/styles/fiord";
-  const STYLES = {
-    dark: DARK_STYLE,
-    night: DARK_STYLE,
-    vector: "https://tiles.openfreemap.org/styles/liberty",
-    liberty: "https://tiles.openfreemap.org/styles/liberty",
-    bright: "https://tiles.openfreemap.org/styles/bright",
-    city3d: DARK_STYLE,
-    demo: DARK_STYLE
-  };
+  // All map styles are registered once by wn-map-provider.js.
+  const STYLES = window.__NOVANAV_MAP_STYLES || {};
+  const DARK_STYLE = STYLES.dark || "https://tiles.openfreemap.org/styles/fiord";
   const FALLBACK = [DARK_STYLE];
   function readStored(key, fallback) {
     try {
