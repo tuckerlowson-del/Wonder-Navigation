@@ -13,7 +13,7 @@ export default {async fetch(request,env){
   const dLat=radius/111320,dLon=radius/(111320*Math.max(.15,Math.cos(lat*Math.PI/180))),now=Math.floor(Date.now()/1000);
   await env.DB.prepare("DELETE FROM reports WHERE expires_at<=?").bind(now).run();
   const result=await env.DB.prepare("SELECT id,type,lat,lon,description,created_at,expires_at,upvotes,downvotes,source FROM reports WHERE expires_at>? AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? ORDER BY created_at DESC LIMIT 200").bind(now,lat-dLat,lat+dLat,lon-dLon,lon+dLon).all();
-  return json({reports:result.results||[],source:"Wonder Navigation community",updatedAt:now});
+  return json({reports:result.results||[],source:"NovaNav community",updatedAt:now});
  }
  if(path==="/reports"&&request.method==="POST"){
   let body;try{body=await request.json()}catch{return json({error:"Invalid JSON"},400)}
