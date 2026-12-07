@@ -32,7 +32,8 @@
     speedWarningVibration: S.speedWarningVibration !== false, speedWarningThreshold: Number(S.speedWarningThreshold) || 6,
     vehicleProfile: S.vehicleProfile || "car",
     fuelConsumption: Number(S.fuelConsumption) || 8,
-    fuelPriceZar: Number(S.fuelPriceZar) || 24.5
+    fuelPriceZar: Number(S.fuelPriceZar) || 24.5,
+    searchRadiusKm: Number(S.searchRadiusKm) || 3
   };
   const save = () => { try { localStorage.setItem("wn_settings", JSON.stringify(cfg)); } catch (e) { console.warn("[Wonder Navigation] Settings could not be saved", e); } };
   const saveFavs = () => { try { localStorage.setItem("wn_favs", JSON.stringify(favs)); } catch (e) { console.warn("[Wonder Navigation] Favourites could not be saved", e); } };
@@ -441,7 +442,7 @@
   async function searchLocalOpenStreetMap(raw, requestId) {
     if (!fix) return [];
     // Query a wider catchment, then apply the strict 3 km nearby-results filter.
-    var radius = 10000, lat = fix.lat, lon = fix.lng, filters = [];
+    var radius = Math.max(10000, Math.min(30000, cfg.searchRadiusKm * 1000 + 1000)), lat = fix.lat, lon = fix.lng, filters = [];
     var categories = {
       fuel: ['["amenity"="fuel"]'], restaurant: ['["amenity"~"restaurant|fast_food",i]'], cafe: ['["amenity"="cafe"]'],
       parking: ['["amenity"="parking"]'], shop: ['["shop"]'], hospital: ['["amenity"~"hospital|clinic",i]', '["healthcare"]'],
@@ -539,7 +540,7 @@
 
       function renderResults() {
         if (requestId !== searchRequestId) return;
-        if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 3000; });
+        if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= cfg.searchRadiusKm * 1000; });
         sortNearbyFirst(list, raw, wide);
         if (!list.length) return;
         el("hits").innerHTML = list.slice(0, 30).map(function (item, i) {
@@ -574,10 +575,10 @@
         if (list.length) {
           if (!before) { recents.unshift({ q: raw, at: Date.now() }); saveRecents(); }
           renderResults();
-          status(list.length + (wide ? " results · wider search" : " nearby results · within 3 km"));
+          status(list.length + (wide ? " results · wider search" : " nearby results · within " + cfg.searchRadiusKm + " km"));
           sfx("ok");
         } else {
-          el("hits").innerHTML = '<div class="row"><div class="title">No matching place found</div><small>' + (wide ? "Try a shorter name or a nearby landmark." : "No match within 3 km. Try a street name or search all areas.") + '</small>' +
+          el("hits").innerHTML = '<div class="row"><div class="title">No matching place found</div><small>' + (wide ? "Try a shorter name or a nearby landmark." : "No match within " + cfg.searchRadiusKm + " km. Try a street name or search all areas.") + '</small>' +
             (!wide && fix ? '<button type="button" class="btn btn-accent" id="btnSearchWider" style="margin-top:10px">Search all areas</button>' : "") +
             (/^u[ -]?save$/i.test(raw.trim()) ? '<p class="usave-fallback">Not listed in the free map index? <a href="https://www.usave.co.za/store-locator.html" target="_blank" rel="noopener">Open the official U-Save store locator</a>.</p>' : "") + "</div>";
           bind("btnSearchWider", "onclick", function () { search(raw, true); });
@@ -1461,6 +1462,7 @@
     if (el("buildingLabels")) el("buildingLabels").checked = cfg.buildingLabels;
     if (el("fuelConsumption")) el("fuelConsumption").value = String(cfg.fuelConsumption);
     if (el("fuelPriceZar")) el("fuelPriceZar").value = String(cfg.fuelPriceZar);
+    if (el("searchRadiusKm")) el("searchRadiusKm").value = String(cfg.searchRadiusKm);
     el("tutorialAgain").checked = cfg.tut;
     if (el("aboutBuild")) el("aboutBuild").textContent = (document.querySelector(".build-tag") || {}).textContent || "DEV BUILD";
     if (el("aboutVersion")) {
@@ -1499,6 +1501,7 @@
     cfg.voiceURI = el("voiceSel").value;
     cfg.fuelConsumption = Math.max(3, Math.min(30, Number(el("fuelConsumption").value) || 8));
     cfg.fuelPriceZar = Math.max(1, Math.min(80, Number(el("fuelPriceZar").value) || 24.5));
+    cfg.searchRadiusKm = [1, 3, 5, 10, 25].includes(Number(el("searchRadiusKm").value)) ? Number(el("searchRadiusKm").value) : 3;
     cfg.autoNight = nextAutoNight;
     cfg.tut = el("tutorialAgain").checked;
     applyAccent();
