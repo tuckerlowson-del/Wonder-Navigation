@@ -92,7 +92,7 @@ class ReleaseCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
     private fun showUpdateNotification(tag: String, url: String): Boolean {
         UpdateNotifications.createChannel(applicationContext)
-        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+        val intent = Intent(applicationContext, MainActivity::class.java).setAction("com.wonder.navigation.OPEN_UPDATES")
         val pending = PendingIntent.getActivity(
             applicationContext, 4103, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -100,8 +100,8 @@ class ReleaseCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         val notification = NotificationCompat.Builder(applicationContext, UpdateNotifications.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Wonder Navigation update available")
-            .setContentText("DEV BUILD $tag is ready. Tap to view the APK.")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("A newer Wonder Navigation APK ($tag) is available on GitHub. Tap to open the release."))
+            .setContentText("DEV BUILD $tag is ready. Open Wonder Navigation to download it.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("A newer Wonder Navigation APK ($tag) is available. Open the app to download and install it."))
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
