@@ -28,18 +28,6 @@ jobs:
           fi
           npm ci
 
-      - name: Commit audited lockfile repair on the feature branch
-        if: github.event_name == 'pull_request' && github.head_ref == 'novanav/full-99-feature-update'
-        run: |
-          if git diff --quiet -- package.json package-lock.json; then
-            echo "Dependency lockfile is already current."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          git commit -m "chore(deps): update audited dependency lockfile"
-          git push origin HEAD:novanav/full-99-feature-update
       - name: Bundle MapLibre for Android asset validation
         run: node scripts/prepare-android-webview.mjs
       - name: Report dependency audit findings
@@ -90,6 +78,19 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+
+      - name: Commit audited lockfile repair on the feature branch
+        if: github.event_name == 'pull_request' && github.head_ref == 'novanav/full-99-feature-update'
+        run: |
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "Dependency lockfile is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "chore(deps): update audited dependency lockfile"
+          git push origin HEAD:novanav/full-99-feature-update
         env:
           # Build must not require a live database secret in CI
           DATABASE_URL: ""
