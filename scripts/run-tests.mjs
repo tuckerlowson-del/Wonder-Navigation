@@ -4,7 +4,7 @@ import { resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const roots = ["src", "scripts"];
+const roots = ["src", "scripts", "cloudflare"];
 const files = [];
 
 async function walk(dir) {
