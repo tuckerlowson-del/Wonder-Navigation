@@ -2074,14 +2074,24 @@
     if (window.__NOVANAV_REFRESH_FUEL) window.__NOVANAV_REFRESH_FUEL();
     speak("Alternative route selected");
   }
+  function sameJourney(previous, next) {
+    if (!previous || !previous.dest || !next || !next.dest) return false;
+    if (plannedStopDistance(previous.dest, next.dest) > 20) return false;
+    var before = previous.stops || [], after = next.stops || [];
+    if (before.length !== after.length) return false;
+    for (var i = 0; i < before.length; i++) if (plannedStopDistance(before[i], after[i]) > 20) return false;
+    return true;
+  }
   var wn3RouteTo = routeTo;
   routeTo = async function (dest) {
     var previous = session;
     await wn3RouteTo(dest);
     if (!session) return;
     if (!session.pendingReveal) {
-      session.startedAt = previous && previous.startedAt || Date.now();
-      if (previous && previous._wn3Stats) session._wn3Stats = previous._wn3Stats;
+      if (sameJourney(previous, session)) {
+        session.startedAt = previous.startedAt;
+        if (previous._wn3Stats) session._wn3Stats = previous._wn3Stats;
+      }
       wn3RenderRouteOptions();
     } else setTimeout(function () {
       if (session) wn3RenderRouteOptions();
