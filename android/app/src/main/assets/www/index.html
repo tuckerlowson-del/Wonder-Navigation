@@ -129,88 +129,54 @@
 </div>
 <div id="overlay"><div class="panel glass" id="tutor"></div></div>
 <div id="historySheet" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass" role="dialog" aria-modal="true" aria-labelledby="historyTitle"><header class="timeline-head"><div><p class="timeline-eyebrow">WONDER NAVIGATION · ON THIS DEVICE</p><h2 id="historyTitle">Your places & timeline</h2><p id="historySummary">Recent searches and saved journeys</p></div><button type="button" id="btnCloseHistory" class="timeline-close" aria-label="Close history">×</button></header><div id="historyItems" class="timeline-steps"></div><button type="button" id="btnClearHistory" class="btn btn-ghost">Clear history & timeline</button></section></div>
-<div id="updateSheet" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass update-sheet" role="dialog" aria-modal="true" aria-labelledby="updateTitle"><header class="timeline-head"><div><p class="timeline-eyebrow">WONDER STUDIOS · UPDATES</p><h2 id="updateTitle">Wonder Navigation update</h2><p id="updateSummary">Checking for the latest build…</p></div><button type="button" id="btnCloseUpdate" class="timeline-close" aria-label="Close update">×</button></header><div class="update-status" id="updateStatus">Checking GitHub releases…</div><button type="button" id="btnDownloadUpdate" class="btn btn-accent" disabled>Download update</button><button type="button" id="btnInstallUpdate" class="btn btn-ghost" hidden>Install downloaded update</button></section></div>
+<div id="updateSheet" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass update-sheet" role="dialog" aria-modal="true" aria-labelledby="updateTitle"><header class="timeline-head"><div><p class="timeline-eyebrow">WONDER STUDIOS · UPDATES</p><h2 id="updateTitle">Wonder Navigation update</h2><p id="updateSummary">Checking for the latest build…</p></div><button type="button" id="btnCloseUpdate" class="timeline-close" aria-label="Close update">×</button></header><div class="update-status" id="updateStatus">Checking GitHub releases…</div><div class="release-notes-wrap"><h3>What’s new</h3><pre id="releaseNotes" class="release-notes">Loading release notes…</pre></div><button type="button" id="btnDownloadUpdate" class="btn btn-accent" disabled>Download update</button><button type="button" id="btnInstallUpdate" class="btn btn-ghost" hidden>Install downloaded update</button></section></div>
 <div id="voiceSetup" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass" role="dialog" aria-modal="true"><header class="timeline-head"><div><p class="timeline-eyebrow">VOICE GUIDANCE SETUP</p><h2>Enable voice output</h2><p>To enable voice output, choose a female or male voice in your phone’s Text-to-speech settings.</p></div></header><button type="button" id="btnVoiceSetup" class="btn btn-accent">Open voice settings</button><button type="button" id="btnVoiceSetupLater" class="btn btn-ghost">Do this later</button></section></div>
 <div id="settings">
-  <div class="sheet">
-  <h2>Settings</h2>
-  <div class="field">
-    <label>Map style</label>
-    <select id="mapStyle">
-      <option value="dark">Night Drive (OpenStreetMap)</option>
-      <option value="night">Night Drive</option>
-      <option value="liberty">Day Streets</option>
-      <option value="bright">Classic Bright</option>
-    </select>
-  </div>
-  <div class="field">
-    <label>Navigation marker</label>
-    <select id="markerStyle"><option value="arrow">Wonder Arrow</option><option value="sport">Sport Arrow</option><option value="car">3D Car</option><option value="compass">Compass</option><option value="pin">Pin</option></select>
-  </div>
-  <div class="field">
-    <label>Route glow color</label>
-    <select id="routeColor">
-      <option value="#f0c35c">Amber Gold</option>
-      <option value="#6ecf9a">Mint</option>
-      <option value="#7eb6ff">Ice Blue</option>
-      <option value="#ff7a6e">Coral</option>
-      <option value="#c084fc">Violet</option>
-      <option value="#22d3ee">Cyan</option>
-    </select>
-  </div>
-  <div class="field">
-    <label>Accent / UI color</label>
-    <select id="accentColor">
-      <option value="#e8b84a">Gold</option>
-      <option value="#6ecf9a">Mint</option>
-      <option value="#7eb6ff">Ice</option>
-      <option value="#ff7a6e">Coral</option>
-      <option value="#c084fc">Violet</option>
-    </select>
-  </div>
-  <div class="field">
-    <label>Units</label>
-    <select id="units">
-      <option value="km">Kilometers</option>
-      <option value="mi">Miles</option>
-    </select>
-  </div>
-  <div class="field">
-    <label>Default pitch (3D)</label>
-    <input id="pitch" type="range" min="0" max="70" step="5" value="58"/>
-    <div class="hint" id="pitchVal">58°</div>
-  </div>
-  <div class="field">
-    <label>Voice</label>
-    <select id="voiceSel"><option value="">System default</option></select>
-  </div>
-  <div class="field"><button type="button" class="btn btn-ghost" id="btnInstallVoice" style="width:100%">Get more navigation voices</button></div>
-  <div class="field">
-    <label>Voice rate</label>
-    <input id="voiceRate" type="range" min="0.65" max="1.35" step="0.05" value="1"/>
-  </div>
-  <div class="field row-check">
-    <label><input type="checkbox" id="voiceOn" checked/> Speak turns & guidance</label>
-  </div>
-  <div class="field row-check">
-    <label><input type="checkbox" id="soundsOn" checked/> UI sounds</label>
-  </div>
-  <div class="field row-check">
-    <label><input type="checkbox" id="autoNight" checked/> Prefer dark map at night</label>
-  </div>
-  <div class="field row-check"><label><input type="checkbox" id="locationHistoryOn" checked/> Save my timeline on this device</label></div>
-  <div class="field"><p class="hint">Backup your saved places, favourites, history and settings to a file outside the app so you can restore them after reinstalling.</p><button type="button" class="btn btn-ghost" id="btnBackupExport" style="width:100%">Save backup to phone</button><button type="button" class="btn btn-ghost" id="btnBackupImport" style="width:100%;margin-top:7px">Restore backup from phone</button></div>
-  <div class="field"><button type="button" class="btn btn-ghost" id="btnCheckUpdates" style="width:100%">Check for updates</button></div>
-  <div class="field"><button type="button" class="btn btn-ghost" id="btnTestVoice" style="width:100%">Test navigation voice</button></div>
-  <div class="field"><button type="button" class="btn btn-ghost" id="btnShareLocation" style="width:100%">Share my current location</button></div>
-  <div class="field"><button type="button" class="btn btn-ghost" id="btnSetHomeHere" style="width:100%">Set current location as Home</button><button type="button" class="btn btn-ghost" id="btnSetWorkHere" style="width:100%;margin-top:7px">Set current location as Work</button></div>
-  <div class="field row-check">
-    <label><input type="checkbox" id="tutorialAgain"/> Show tutorial next launch</label>
-  </div>
-  <div class="field">
-    <button type="button" class="btn btn-ghost" id="btnClearFavs" style="width:100%">Clear recent & favourites</button>
-  </div>
-  <button type="button" class="btn btn-accent close" id="btnCloseSettings">Done</button>
+  <div class="sheet settings-sheet">
+    <header class="settings-header"><div><p class="timeline-eyebrow">WONDER NAVIGATION</p><h2>Settings</h2></div><button type="button" id="btnCloseSettingsTop" class="timeline-close" aria-label="Close settings">×</button></header>
+    <nav class="settings-tabs" aria-label="Settings categories">
+      <button type="button" class="settings-tab active" data-tab="navigation">Navigation</button>
+      <button type="button" class="settings-tab" data-tab="appearance">Appearance</button>
+      <button type="button" class="settings-tab" data-tab="voice">Voice</button>
+      <button type="button" class="settings-tab" data-tab="privacy">Privacy & data</button>
+      <button type="button" class="settings-tab" data-tab="about">About</button>
+    </nav>
+    <section class="settings-panel active" data-panel="navigation">
+      <div class="field"><label>Navigation marker / vehicle display</label><select id="markerStyle"><option value="arrow">Wonder Arrow</option><option value="sport">Sport Arrow</option><option value="car">3D Car</option><option value="compass">Compass</option><option value="pin">Pin</option></select></div>
+      <div class="field"><label>Distance units</label><select id="units"><option value="km">Kilometers</option><option value="mi">Miles</option></select></div>
+      <div class="field"><label>3D map tilt</label><input id="pitch" type="range" min="0" max="70" step="5" value="58"/><div class="hint" id="pitchVal">58°</div></div>
+      <div class="field"><label>Saved destinations</label><button type="button" class="btn btn-ghost" id="btnSetHomeHere" style="width:100%">Set current location as Home</button><button type="button" class="btn btn-ghost" id="btnSetWorkHere" style="width:100%;margin-top:8px">Set current location as Work</button></div>
+      <p class="settings-note">The marker changes the vehicle symbol on the map. Route calculation currently uses the available driving route service.</p>
+    </section>
+    <section class="settings-panel" data-panel="appearance">
+      <div class="field"><label>Map style</label><select id="mapStyle"><option value="dark">Night Drive</option><option value="night">Night Drive</option><option value="liberty">Day Streets</option><option value="bright">Classic Bright</option></select></div>
+      <div class="field"><label>Route color</label><select id="routeColor"><option value="#f0c35c">Amber Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice Blue</option><option value="#ff7a6e">Coral</option><option value="#c084fc">Violet</option><option value="#22d3ee">Cyan</option></select></div>
+      <div class="field"><label>Interface color</label><select id="accentColor"><option value="#e8b84a">Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice</option><option value="#ff7a6e">Coral</option><option value="#c084fc">Violet</option></select></div>
+      <div class="field row-check"><label><input type="checkbox" id="autoNight" checked/> Prefer dark map at night</label></div>
+    </section>
+    <section class="settings-panel" data-panel="voice">
+      <div class="field"><label>Navigation voice</label><select id="voiceSel"><option value="">System default</option></select></div>
+      <div class="field"><button type="button" class="btn btn-ghost" id="btnInstallVoice" style="width:100%">Open phone voice settings</button></div>
+      <div class="field"><label>Speech speed</label><input id="voiceRate" type="range" min="0.65" max="1.35" step="0.05" value="1"/></div>
+      <div class="field row-check"><label><input type="checkbox" id="voiceOn" checked/> Speak turns & guidance</label></div>
+      <div class="field row-check"><label><input type="checkbox" id="soundsOn" checked/> Interface and navigation sounds</label></div>
+      <div class="field"><button type="button" class="btn btn-ghost" id="btnTestVoice" style="width:100%">Test navigation voice</button></div>
+    </section>
+    <section class="settings-panel" data-panel="privacy">
+      <div class="field row-check"><label><input type="checkbox" id="locationHistoryOn" checked/> Save my timeline on this device</label></div>
+      <div class="field"><p class="hint">Export your saved places, favourites, history and settings to a backup file you control. Restore it after reinstalling.</p><button type="button" class="btn btn-ghost" id="btnBackupExport" style="width:100%">Save backup to phone</button><button type="button" class="btn btn-ghost" id="btnBackupImport" style="width:100%;margin-top:8px">Restore backup from phone</button></div>
+      <div class="field"><button type="button" class="btn btn-ghost" id="btnShareLocation" style="width:100%">Share my current location</button></div>
+      <div class="field"><button type="button" class="btn btn-ghost" id="btnClearFavs" style="width:100%">Clear recent searches & favourites</button></div>
+      <div class="field row-check"><label><input type="checkbox" id="tutorialAgain"/> Show tutorial next launch</label></div>
+    </section>
+    <section class="settings-panel" data-panel="about">
+      <div class="about-card"><strong>Wonder Navigation</strong><span id="aboutBuild">DEV BUILD</span><small>Map data © OpenStreetMap contributors · Map tiles © OpenFreeMap</small></div>
+      <div class="field"><button type="button" class="btn btn-accent" id="btnCheckUpdates" style="width:100%">Check for updates</button></div>
+      <div class="field"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap licence & attribution</a></div>
+      <div class="field"><a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Geocoding service usage policy</a></div>
+      <div class="field"><a href="https://github.com/tuckerlowson-del/Wonder-Navigation" target="_blank" rel="noopener">Source code on GitHub</a></div>
+    </section>
+    <button type="button" class="btn btn-accent close" id="btnCloseSettings">Save & close</button>
   </div>
 </div>
 <div class="panel detail glass" id="detail">
