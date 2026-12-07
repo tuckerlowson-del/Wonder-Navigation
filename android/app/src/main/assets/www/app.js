@@ -22,9 +22,18 @@
     demo: RASTER_DARK
   };
   const FALLBACK = [RASTER_DARK];
-  const S = JSON.parse(localStorage.getItem("wn_settings") || "{}");
-  const favs = JSON.parse(localStorage.getItem("wn_favs") || "[]");
-  const recents = JSON.parse(localStorage.getItem("wn_recents") || "[]");
+  function readStored(key, fallback) {
+    try {
+      var value = JSON.parse(localStorage.getItem(key) || "null");
+      return value == null ? fallback : value;
+    } catch (e) {
+      console.warn("[Wonder Navigation] Ignoring invalid saved data:", key, e);
+      return fallback;
+    }
+  }
+  const S = readStored("wn_settings", {});
+  const favs = readStored("wn_favs", []);
+  const recents = readStored("wn_recents", []);
   const cfg = {
     mapStyle: "dark", routeColor: S.routeColor || "#f0c35c",
     accentColor: S.accentColor || "#e8b84a", units: S.units || "km",
@@ -32,9 +41,9 @@
     voiceRate: S.voiceRate || 1, voiceURI: S.voiceURI || "",
     pitch: S.pitch != null ? S.pitch : 58, autoNight: S.autoNight !== false, tut: S.tut !== false
   };
-  const save = () => localStorage.setItem("wn_settings", JSON.stringify(cfg));
-  const saveFavs = () => localStorage.setItem("wn_favs", JSON.stringify(favs));
-  const saveRecents = () => localStorage.setItem("wn_recents", JSON.stringify(recents.slice(0, 20)));
+  const save = () => { try { localStorage.setItem("wn_settings", JSON.stringify(cfg)); } catch (e) { console.warn("[Wonder Navigation] Settings could not be saved", e); } };
+  const saveFavs = () => { try { localStorage.setItem("wn_favs", JSON.stringify(favs)); } catch (e) { console.warn("[Wonder Navigation] Favourites could not be saved", e); } };
+  const saveRecents = () => { try { localStorage.setItem("wn_recents", JSON.stringify(recents.slice(0, 20))); } catch (e) { console.warn("[Wonder Navigation] Recent searches could not be saved", e); } };
   const el = (id) => document.getElementById(id);
   function bind(id, event, fn) { var n = el(id); if (n) n[event] = fn; }
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
@@ -590,12 +599,24 @@
     });
     window.__wnMap = map;
     // The app has its own HUD controls; omit MapLibre's extra floating control panel.
+    var mapReady = false;
     map.on("load", function () {
+      mapReady = true;
       hideMapLoading();
       status("");
-      map.resize();
+      try { map.resize(); } catch (e) {}
     });
-    map.on("error", function () { /* stay on raster — no style thrash */ });
+    map.on("error", function (event) {
+      var message = event && event.error && event.error.message ? event.error.message : "Unknown map error";
+      console.warn("[Wonder Navigation] Map error:", message);
+      if (!mapReady) status("Map is still loading. Check your internet connection.");
+    });
+    setTimeout(function () {
+      if (!mapReady) {
+        hideMapLoading();
+        status("Map tiles are not responding. Check your internet connection and retry.");
+      }
+    }, 15000);
     if (navigator.geolocation) {
       navigator.geolocation.watchPosition(function (p) {
         onFix(p.coords.longitude, p.coords.latitude, p.coords.accuracy, p.coords.heading, p.coords.speed);
