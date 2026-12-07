@@ -383,20 +383,76 @@
     var overlap = tokens.filter(function (t) { return name.indexOf(t) >= 0 || address.indexOf(t) >= 0; }).length;
     return tokens.length ? overlap / tokens.length : 0;
   }
-  function placeDistance(item) {
-    return fix ? metersBetween(fix.lng, fix.lat, +item.lon, +item.lat) : Infinity;
-  }
+  function placeDistance(item) { return fix ? metersBetween(fix.lng, fix.lat, +item.lon, +item.lat) : Infinity; }
   function sortNearbyFirst(list, raw) {
-    if (!fix) return list.sort(function (a, b) { return placeRelevance(b, raw) - placeRelevance(a, raw); });
     return list.sort(function (a, b) {
-      var delta = placeDistance(a) - placeDistance(b);
-      if (Math.abs(delta) > 250) return delta;
-      return placeRelevance(b, raw) - placeRelevance(a, raw) || delta;
+      var ra = placeRelevance(a, raw), rb = placeRelevance(b, raw);
+      if (ra !== rb && Math.max(ra, rb) >= 0.8) return rb - ra;
+      return placeDistance(a) - placeDistance(b) || rb - ra;
     });
   }
-  async function search(q) {
+  function overpassPlace(element) {
+    var tags = element.tags || {}, center = element.center || element;
+    if (center.lat == null || center.lon == null) return null;
+    var name = tags.brand || tags.name || tags.operator || tags.amenity || tags.shop || tags.tourism || "Place";
+    var address = { road: tags["addr:street"] || "", suburb: tags["addr:suburb"] || "", city: tags["addr:city"] || "", state: tags["addr:state"] || "", country: tags["addr:country"] || "South Africa" };
+    var display = [name, address.road, address.suburb, address.city, address.state, address.country].filter(Boolean).join(", ");
+    var mainKey = Object.keys(tags).find(function (k) { return ["amenity","shop","tourism","leisure","office","healthcare","highway","place"].indexOf(k) >= 0; }) || "place";
+    return { lat: String(center.lat), lon: String(center.lon), name: name, display_name: display, type: tags[mainKey] || mainKey, class: mainKey, address: address, extratags: tags, namedetails: { name: tags.name || name }, osm_type: element.type, osm_id: element.id, _overpass: true };
+  }
+  async function searchLocalOpenStreetMap(raw, requestId) {
+    if (!fix) return [];
+    var radius = 15000, lat = fix.lat, lon = fix.lng, filters = [];
+    var categories = {
+      fuel: ['["amenity"="fuel"]'], restaurant: ['["amenity"~"restaurant|fast_food",i]'], cafe: ['["amenity"="cafe"]'],
+      parking: ['["amenity"="parking"]'], shop: ['["shop"]'], hospital: ['["amenity"~"hospital|clinic",i]', '["healthcare"]'],
+      pharmacy: ['["amenity"="pharmacy"]'], school: ['["amenity"="school"]'], hotel: ['["tourism"="hotel"]'],
+      bank: ['["amenity"="bank"]'], supermarket: ['["shop"="supermarket"]'], food: ['["amenity"~"restaurant|fast_food|cafe",i]'],
+      "fast food": ['["amenity"="fast_food"]'], "gas station": ['["amenity"="fuel"]']
+    };
+    var key = raw.toLowerCase().trim();
+    if (categories[key]) {
+      filters = categories[key].map(function (f) { return "nwr(around:" + radius + "," + lat + "," + lon + ")" + f + ";"; });
+    } else {
+      var safe = raw.toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().split(/\s+/).join(".*").slice(0, 70);
+      if (!safe) return [];
+      filters = [
+        'nwr(around:' + radius + ',' + lat + ',' + lon + ')["name"~"' + safe + '",i];',
+        'nwr(around:' + radius + ',' + lat + ',' + lon + ')["brand"~"' + safe + '",i];',
+        'nwr(around:' + radius + ',' + lat + ',' + lon + ')["operator"~"' + safe + '",i];'
+      ];
+    }
+    var query = "[out:json][timeout:18];(" + filters.join("") + ");out center tags 80;";
+    var endpoints = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+    for (var i = 0; i < endpoints.length; i++) {
+      try {
+        var response = await fetch(endpoints[i], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json" }, body: "data=" + encodeURIComponent(query) });
+        if (requestId !== searchRequestId) return [];
+        if (!response.ok) continue;
+        var payload = await response.json();
+        return (payload.elements || []).map(overpassPlace).filter(Boolean);
+      } catch (error) {
+        if (requestId !== searchRequestId) return [];
+        console.warn("Nearby OpenStreetMap query failed:", error);
+      }
+    }
+    return [];
+  }
+  function mergePlaceResults(target, incoming) {
+    incoming.forEach(function (item) {
+      if (!item || !Number.isFinite(+item.lat) || !Number.isFinite(+item.lon)) return;
+      var name = getPlaceName(item).trim().toLowerCase();
+      var duplicate = target.some(function (other) {
+        var sameName = getPlaceName(other).trim().toLowerCase() === name;
+        return (item.osm_id && other.osm_id && item.osm_id === other.osm_id) || (sameName && metersBetween(+other.lon, +other.lat, +item.lon, +item.lat) < 45);
+      });
+      if (!duplicate) target.push(item);
+    });
+    return target;
+  }
+  async function search(q, wideSearch) {
     if (!q || !q.trim()) return;
-    var requestId = ++searchRequestId, raw = q.trim();
+    var requestId = ++searchRequestId, raw = q.trim(), wide = !!wideSearch;
     var coord = coordinatePlace(raw);
     if (coord) { openDetail(coord); if (map) map.flyTo({ center: [+coord.lon, +coord.lat], zoom: 16, duration: 850 }); sfx("tap"); return; }
     var homeQuery = /^(home|my home)$/i.test(raw), workQuery = /^(work|my work)$/i.test(raw);
@@ -405,57 +461,55 @@
       routeTo({ lng: +saved.lng, lat: +saved.lat, name: saved.name || (homeQuery ? "Home" : "Work") });
       return;
     }
-    status("Searching nearby places…"); el("hits").classList.add("show"); el("hits").innerHTML = "";
+    status(wide ? "Searching all areas…" : "Finding real places near you…");
+    el("hits").classList.add("show"); el("hits").innerHTML = "";
     el("routes").classList.remove("show"); el("detail").classList.remove("show"); sfx("search");
     try {
       var queryText = categoryQuery(raw), cc = userCountry || "za", list = [];
-      var photonUrl = "https://photon.komoot.io/api/?q=" + encodeURIComponent(queryText) + "&limit=30&lang=en" +
-        (fix ? "&lat=" + fix.lat + "&lon=" + fix.lng : "");
-      try {
-        var pr = await fetch(photonUrl, { headers: { Accept: "application/json" } });
-        if (requestId !== searchRequestId) return;
-        if (pr.ok) {
-          var pj = await pr.json();
-          list = (pj.features || []).map(photonPlace).filter(Boolean);
-          if (cc) list = list.filter(function (x) { return !x.address.country_code || x.address.country_code === cc; });
-        }
-      } catch (photonError) { console.warn("Nearby place search fallback:", photonError); }
-      // Always merge a locally bounded Nominatim pass, not only when Photon has few hits.
-      var viewbox = "";
-      if (fix) { var d = 0.22; viewbox = "&viewbox=" + (fix.lng-d) + "," + (fix.lat+d) + "," + (fix.lng+d) + "," + (fix.lat-d) + "&bounded=1"; }
-      var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) +
-        "&limit=40&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
-      try {
-        var nr = await fetch(nomUrl, { headers: { Accept: "application/json" } });
-        if (requestId !== searchRequestId) return;
-        if (nr.ok) {
-          var nomList = await nr.json();
-          nomList.forEach(function (item) {
-            var key = (+item.lat).toFixed(5) + ":" + (+item.lon).toFixed(5);
-            if (!list.some(function (x) { return (+x.lat).toFixed(5) + ":" + (+x.lon).toFixed(5) === key; })) list.push(item);
-          });
-        }
-      } catch (nomError) { console.warn("Nearby search fallback:", nomError); }
+      var localPromise = searchLocalOpenStreetMap(raw, requestId);
+      var photonUrl = "https://photon.komoot.io/api/?q=" + encodeURIComponent(queryText) + "&limit=40&lang=en" + (fix ? "&lat=" + fix.lat + "&lon=" + fix.lng : "");
+      var photonPromise = fetch(photonUrl, { headers: { Accept: "application/json" } }).then(function (r) {
+        if (!r.ok) throw new Error("Photon HTTP " + r.status);
+        return r.json();
+      }).then(function (data) {
+        return (data.features || []).map(photonPlace).filter(Boolean).filter(function (x) { return !cc || !x.address.country_code || x.address.country_code === cc; });
+      }).catch(function (error) { console.warn("Photon search:", error); return []; });
+      var d = fix && !wide ? 0.10 : null;
+      var viewbox = d != null ? "&viewbox=" + (fix.lng-d) + "," + (fix.lat+d) + "," + (fix.lng+d) + "," + (fix.lat-d) + "&bounded=1" : "";
+      var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) + "&limit=40&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
+      var nomPromise = fetch(nomUrl, { headers: { Accept: "application/json" } }).then(function (r) {
+        if (!r.ok) throw new Error("Nominatim HTTP " + r.status);
+        return r.json();
+      }).catch(function (error) { console.warn("Nominatim search:", error); return []; });
+      var results = await Promise.all([localPromise, photonPromise, nomPromise]);
       if (requestId !== searchRequestId) return;
-      if (!list.length) { el("hits").innerHTML = '<div class="row"><small>No matching places found nearby. Try a shorter name.</small></div>'; status(""); sfx("error"); return; }
-      if (fix) {
-        var nearby = list.filter(function (item) { return placeDistance(item) <= 30000; });
-        if (nearby.length) list = nearby;
+      mergePlaceResults(list, results[0]); mergePlaceResults(list, results[1]); mergePlaceResults(list, results[2]);
+      if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 15000; });
+      if (!list.length && fix && !wide) {
+        el("hits").innerHTML = '<div class="row"><div class="title">No matching place found within 15 km</div><small>Try another name, or search farther away for a specific destination.</small><button type="button" class="btn btn-accent" id="btnSearchWider" style="margin-top:10px">Search all areas</button></div>';
+        bind("btnSearchWider", "onclick", function () { search(raw, true); });
+        status("No nearby match · wider search is available"); sfx("error"); return;
+      }
+      if (!list.length) {
+        el("hits").innerHTML = '<div class="row"><small>No matching places found. Try a street name, nearby landmark or shorter search.</small></div>';
+        status(""); sfx("error"); return;
       }
       sortNearbyFirst(list, raw);
       recents.unshift({ q: raw, at: Date.now() }); saveRecents();
-      el("hits").innerHTML = list.slice(0, 25).map(function (item, i) {
+      el("hits").innerHTML = list.slice(0, 30).map(function (item, i) {
         var name = getPlaceName(item), country = (item.address && item.address.country) || "";
-        var tag = amenityLabel(item);
-        var distanceLabel = fix ? " · " + fmtDist(metersBetween(fix.lng, fix.lat, +item.lon, +item.lat)) : "";
-        return '<button type="button" class="row" data-i="' + i + '"><div class="title">' + escapeHtml(name) + '</div><small>' + escapeHtml(item.display_name) + '</small><span class="tag">' + escapeHtml(tag) + (country ? " · " + escapeHtml(country) : "") + escapeHtml(distanceLabel) + "</span></button>";
+        var tag = amenityLabel(item), distanceLabel = fix ? " · " + fmtDist(placeDistance(item)) : "";
+        var sourceLabel = item._overpass ? " · Nearby OSM" : "";
+        return '<button type="button" class="row" data-i="' + i + '"><div class="title">' + escapeHtml(name) + '</div><small>' + escapeHtml(item.display_name || "") + '</small><span class="tag">' + escapeHtml(tag) + (country ? " · " + escapeHtml(country) : "") + escapeHtml(distanceLabel + sourceLabel) + "</span></button>";
       }).join("");
-      el("hits").querySelectorAll(".row").forEach(function (btn) { btn.onclick = function () { openDetail(list[+btn.dataset.i]); sfx("tap"); }; });
-      status(list.length + " matches · closest places first"); sfx("ok");
-    } catch (e) {
+      el("hits").querySelectorAll(".row[data-i]").forEach(function (btn) { btn.onclick = function () { openDetail(list[+btn.dataset.i]); sfx("tap"); }; });
+      status(list.length + (wide ? " results · wider search" : " nearby results · within 15 km")); sfx("ok");
+    } catch (error) {
       if (requestId !== searchRequestId) return;
-      status("Search unavailable — check connection");
-      el("hits").innerHTML = '<div class="row"><small>Network error. Try again.</small></div>'; sfx("error");
+      console.error("[Wonder Navigation] Search failed:", error);
+      status("Search unavailable — check your connection");
+      el("hits").innerHTML = '<div class="row"><small>Search service unavailable. Try again in a moment.</small></div>';
+      sfx("error");
     }
   }
   async function loadPlaceImage(item, token) {
@@ -467,7 +521,7 @@
     var name = getPlaceName(item), address = item.address || {};
     var area = address.suburb || address.city || address.town || address.state || "";
     var brand = (item.extratags && (item.extratags.brand || item.extratags.operator)) || name;
-    var queries = [name + " " + area + " photo", brand + " " + (/(shell|bp|engen|total|astron)/i.test(brand) ? "petrol station" : "place") + " photo", name + " South Africa"];
+    var queries = [name + (area ? " " + area : "") + " South Africa", name + " " + (address.city || address.town || "") + " location", brand + (area ? " " + area : "") + " business"];
     function showImage(url, sourceTitle, sourceUrl) {
       return new Promise(function (resolve) {
         if (!url || token !== detailImageToken) { resolve(false); return; }
@@ -535,7 +589,19 @@
     el("detailType").textContent = amenityLabel(item);
     el("detailName").textContent = name;
     el("detailAddr").textContent = item.display_name;
-    el("detailMeta").innerHTML = "<span>OpenStreetMap place</span>";
+    var tags = item.extratags || {};
+    var vehicleLabel = cfg.markerStyle === "car" ? "3D Car marker" : cfg.markerStyle === "sport" ? "Sport Arrow" : "Wonder Arrow";
+    var facts = [
+      tags.opening_hours ? ["Hours", tags.opening_hours] : null,
+      tags.phone || tags["contact:phone"] ? ["Phone", tags.phone || tags["contact:phone"]] : null,
+      tags.website || tags["contact:website"] ? ["Website", tags.website || tags["contact:website"]] : null,
+      tags.cuisine ? ["Cuisine", String(tags.cuisine).replace(/;/g, ", ")] : null,
+      tags.brand ? ["Brand", tags.brand] : null,
+      tags.wheelchair ? ["Accessibility", tags.wheelchair] : null
+    ].filter(Boolean);
+    el("detailMeta").innerHTML = '<div class="place-facts"><span class="place-source">OpenStreetMap data · ' + escapeHtml(vehicleLabel) + '</span>' +
+      facts.map(function (fact) { return '<div class="place-fact"><b>' + escapeHtml(fact[0]) + '</b><span>' + escapeHtml(fact[1]) + '</span></div>'; }).join("") +
+      '<div class="place-reviews"><b>Reviews & ratings</b><span>Verified review data is not available from this map data source. No ratings are invented.</span></div></div>';
     loadPlaceImage(item, token);
     el("detail").classList.add("show"); el("hits").classList.remove("show");
     var lng = +item.lon, lat = +item.lat;
