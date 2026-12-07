@@ -166,10 +166,13 @@ jobs:
             Download **Wonder-Navigation.apk** below (direct file, not a zip).
 
             Changes in this build:
-            - Stage 1: Maps & visuals — optional 3D building extrusion on vector map styles
-            - Building-name labels where OpenStreetMap building names are available
-            - New 3D City map preset, plus independent building and label toggles in Appearance settings
-            - 3D height and name coverage depends on OpenStreetMap data; missing data is not fabricated
+            - Phase 2: faster nearby place discovery with progressive results and more categories
+            - Waze-inspired place details and navigation HUD, with licensed-source photo lookup
+            - Google Maps link for current public ratings and reviews; no fabricated scores
+            - Universal empty-panel safeguard to prevent blank floating boxes
+            - Dark 3D City style with coloured building extrusions and building-name labels
+            - Faster map startup settings and shorter place-search/photo request timeouts
+            - OpenStreetMap building coverage varies; missing heights or names are not fabricated
 
             1. Uninstall the old app first
             2. Install this APK
@@ -193,14 +196,16 @@ jobs:
           body: |
             **Wonder Navigation DEV BUILD v${{ steps.version.outputs.build_version }}**
 
-            **Stage 1 — Maps & visuals**
-            - Optional 3D building extrusion using OpenFreeMap vector tiles and OpenStreetMap building-height attributes
-            - Building-name labels where names are present in the map data
-            - New 3D City preset in Appearance settings
-            - Independent toggles for 3D buildings and building-name labels
-            - Visual layers are reapplied after changing map styles
+            **Phase 2 — Places & discovery**
+            - Nearby search returns fast geocoder results first, then enriches them with local OpenStreetMap data
+            - Added pharmacy, supermarket, hotels, EV charging and ATM discovery categories
+            - Waze-inspired place-selection sheet with photo attribution and an external link to current Google Maps ratings/reviews
+            - Waze-inspired driving screen with a clearer manoeuvre banner and ETA panel
+            - Empty dynamic panels are hidden consistently instead of appearing as blank floating boxes
+            - Map defaults to a dark style; Dark 3D City uses coloured building extrusions and name labels
+            - Map tile-cache and rendering settings tuned for faster startup
 
-            **Coverage note:** 3D height and building-name coverage varies by location. The app does not invent missing building heights or names. Stage 1 will continue with satellite/hybrid, terrain, elevation, road-label and map-theme improvements in later updates.
+            **Data note:** Photos are sourced from Wikimedia Commons, Wikipedia and Openverse with attribution. Google Maps opens the public reviews page; in-app numeric review scores are not fabricated. 3D building coverage and height/name data vary by location.theme improvements in later updates.
 
             Direct APK download below.
           files: |
