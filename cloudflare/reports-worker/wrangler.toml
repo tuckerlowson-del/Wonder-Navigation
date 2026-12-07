@@ -1,0 +1,13 @@
+name = "wonder-navigation-reports"
+main = "src/index.js"
+compatibility_date = "2026-12-07"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wonder-navigation-reports"
+database_id = "1757171e-dce4-4851-9e1d-c1593e056ba9"
+
+[observability]
+enabled = true
+[observability.traces]
+enabled = true

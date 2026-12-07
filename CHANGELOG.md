@@ -1,10 +1,9 @@
-## DEV BUILD — Stage 3: Driving & navigation
+## DEV BUILD — Stage 4: Road safety & reports
 
-- Added mapped speed-limit lookup from OpenStreetMap, configurable overspeed threshold, spoken warning, optional sound and short vibration.
-- Added average and maximum trip speed, GPS accuracy display, alternative-route switching, off-route detection and automatic recalculation.
-- Added lane hints when the router returns usable lane data; existing route preview, ETA, turn and roundabout guidance retained.
-- Added vehicle-profile preference controls. The public OSRM router still uses its standard driving profile.
-- Reworked search and place selection into a Waze-inspired top search dock, category chips, readable place cards and light destination sheet.
-- Nearby business search now prioritises distance and filters normal results to 3 km before offering wider search.
-- Speed limits, lane data and business coverage depend on OpenStreetMap/router coverage; unavailable data is not fabricated.
-
+- Added shared community reports for potholes, floods, accidents, roadworks, dangerous roads, traffic disruptions and road closures.
+- Reports use a Cloudflare Worker + D1 backend, type-based expiry, and a 24-hour per-IP submission cap.
+- Added one-vote-per-device confirmation / not-accurate voting and nearby report markers.
+- Added official SANRAL i-TRAFFIC Gauteng portal shortcut and incident hotline. The official API requires a developer key, so the app does not present unverified data as an official feed.
+- Improved U-Save search aliases and branch-name matching; free OSM/Overpass searches a wider catchment while nearby results remain within 3 km.
+- If the free map index has no U-Save listing, the official store locator is linked as a fallback.
+- Community reports are not official or emergency alerts; OpenStreetMap coverage varies.

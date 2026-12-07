@@ -338,19 +338,17 @@
     return (t || "place").replace(/_/g, " ");
   }
   function getPlaceName(item) {
-    var tags = item.extratags || {};
-    var nd = item.namedetails || {};
-    if (tags.brand && tags.brand.trim()) return tags.brand.trim();
-    if (tags.operator && tags.operator.trim() && tags.operator.length > 2) return tags.operator.trim();
-    if (nd.name && nd.name.trim()) return nd.name.trim();
-    if (item.name && String(item.name).trim()) return String(item.name).trim();
-    if (tags.name && tags.name.trim()) return tags.name.trim();
-    var first = (item.display_name || "").split(",")[0].trim();
-    var generic = /^(fuel|hospital|restaurant|cafe|parking|shop|supermarket|pharmacy|bank|school|park|hotel|motel|clinic|garage|petrol|gas station)$/i;
-    if (first && !generic.test(first)) return first;
-    var addr = item.address || {};
-    var nice = addr.amenity || addr.shop || addr.tourism || addr.building || addr.road || first || "Place";
-    return String(nice).replace(/_/g, " ");
+    var tags=item.extratags||{},nd=item.namedetails||{};
+    if(nd.name&&nd.name.trim())return nd.name.trim();
+    if(tags.name&&tags.name.trim())return tags.name.trim();
+    if(item.name&&String(item.name).trim())return String(item.name).trim();
+    if(tags.brand&&tags.brand.trim())return tags.brand.trim();
+    if(tags.operator&&tags.operator.trim()&&tags.operator.length>2)return tags.operator.trim();
+    var first=(item.display_name||"").split(",")[0].trim();
+    var generic=/^(fuel|hospital|restaurant|cafe|parking|shop|supermarket|pharmacy|bank|school|park|hotel|motel|clinic|garage|petrol|gas station)$/i;
+    if(first&&!generic.test(first))return first;
+    var addr=item.address||{},nice=addr.amenity||addr.shop||addr.tourism||addr.building||addr.road||first||"Place";
+    return String(nice).replace(/_/g," ");
   }
   function categoryQuery(raw) {
     var q = (raw || "").toLowerCase().trim();
@@ -364,6 +362,7 @@
       "pharmacy": "pharmacy OR chemist",
       "supermarket": "supermarket OR grocery store",
       "hotel": "hotel OR motel OR guest house",
+      "usave": "Usave", "u save": "Usave", "u-save": "Usave",
       "bank": "bank OR ATM",
       "atm": "ATM OR cash machine",
       "charging station": "electric vehicle charging station OR EV charger",
@@ -415,7 +414,8 @@
   }
   async function searchLocalOpenStreetMap(raw, requestId) {
     if (!fix) return [];
-    var radius = 3000, lat = fix.lat, lon = fix.lng, filters = [];
+    // Query a wider catchment, then apply the strict 3 km nearby-results filter.
+    var radius = 10000, lat = fix.lat, lon = fix.lng, filters = [];
     var categories = {
       fuel: ['["amenity"="fuel"]'], restaurant: ['["amenity"~"restaurant|fast_food",i]'], cafe: ['["amenity"="cafe"]'],
       parking: ['["amenity"="parking"]'], shop: ['["shop"]'], hospital: ['["amenity"~"hospital|clinic",i]', '["healthcare"]'],
@@ -423,8 +423,14 @@
       bank: ['["amenity"="bank"]'], supermarket: ['["shop"="supermarket"]'], food: ['["amenity"~"restaurant|fast_food|cafe",i]'],
       "fast food": ['["amenity"="fast_food"]'], "gas station": ['["amenity"="fuel"]']
     };
-    var key = raw.toLowerCase().trim();
-    if (categories[key]) {
+    var key = raw.toLowerCase().trim(), normalizedKey = key.replace(/[^a-z0-9]/g, "");
+    if (normalizedKey === "usave" || normalizedKey === "shopriteusave") {
+      var pattern = "u[ .-]?save|shoprite[ .-]?u[ .-]?save";
+      ["name","brand","operator","alt_name","short_name","official_name"].forEach(function(field){
+        filters.push('nwr(around:'+radius+','+lat+','+lon+')["'+field+'"~"'+pattern+'",i];');
+      });
+      filters.push('nwr(around:'+radius+','+lat+','+lon+')["shop"="supermarket"]["name"~"u[ .-]?save",i];');
+    } else if (categories[key]) {
       filters = categories[key].map(function (f) { return "nwr(around:" + radius + "," + lat + "," + lon + ")" + f + ";"; });
     } else {
       var safe = raw.toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().split(/\s+/).join(".*").slice(0, 70);
@@ -487,6 +493,13 @@
       }).then(function (data) {
         return (data.features || []).map(photonPlace).filter(Boolean).filter(function (x) { return !cc || !x.address.country_code || x.address.country_code === cc; });
       }).catch(function (error) { console.warn("Photon search:", error); return []; });
+      var normalizedSearch = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+      var usavePhotonPromise = normalizedSearch === "usave" || normalizedSearch === "shopriteusave"
+        ? Promise.all(["U Save","U-Save"].map(function(alias){
+            return fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(alias)+"&limit=15&lang=en"+(fix?"&lat="+fix.lat+"&lon="+fix.lng:""),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(6500)})
+              .then(function(r){return r.ok?r.json():{features:[]};}).then(function(data){return(data.features||[]).map(photonPlace).filter(Boolean);}).catch(function(){return[];});
+          })).then(function(groups){return groups.reduce(function(all,group){return all.concat(group);},[]);})
+        : Promise.resolve([]);
       var d = fix && !wide ? 0.027 : null;
       var viewbox = d != null ? "&viewbox=" + (fix.lng-d) + "," + (fix.lat+d) + "," + (fix.lng+d) + "," + (fix.lat-d) + "&bounded=1" : "";
       var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) + "&limit=25&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
@@ -511,9 +524,9 @@
 
       // Render the fast global geocoders first. A slower Overpass response must not
       // hold the entire search screen hostage.
-      var fastResults = await Promise.all([photonPromise, nomPromise]);
+      var fastResults = await Promise.all([photonPromise, nomPromise, usavePhotonPromise]);
       if (requestId !== searchRequestId) return;
-      mergePlaceResults(list, fastResults[0]); mergePlaceResults(list, fastResults[1]);
+      mergePlaceResults(list, fastResults[0]); mergePlaceResults(list, fastResults[1]); mergePlaceResults(list, fastResults[2]);
       if (list.length) {
         recents.unshift({ q: raw, at: Date.now() }); saveRecents();
         renderResults();
@@ -536,7 +549,8 @@
           sfx("ok");
         } else {
           el("hits").innerHTML = '<div class="row"><div class="title">No matching place found</div><small>' + (wide ? "Try a shorter name or a nearby landmark." : "No match within 3 km. Try a street name or search all areas.") + '</small>' +
-            (!wide && fix ? '<button type="button" class="btn btn-accent" id="btnSearchWider" style="margin-top:10px">Search all areas</button>' : "") + "</div>";
+            (!wide && fix ? '<button type="button" class="btn btn-accent" id="btnSearchWider" style="margin-top:10px">Search all areas</button>' : "") +
+            (/^u[ -]?save$/i.test(raw.trim()) ? '<p class="usave-fallback">Not listed in the free map index? <a href="https://www.usave.co.za/store-locator.html" target="_blank" rel="noopener">Open the official U-Save store locator</a>.</p>' : "") + "</div>";
           bind("btnSearchWider", "onclick", function () { search(raw, true); });
           status("No matching places found"); sfx("error");
         }
@@ -1429,5 +1443,28 @@
     var alt = el("btnAltRoute"); if (alt) alt.hidden = true;
   };
   wn3RenderLimit();
+
+
+  // Stage 4 — shared road safety reports.
+  var WN4_API="https://wonder-navigation-reports.tuckerlowson.workers.dev",wn4Reports=[],wn4Markers=[],wn4DeviceId="",wn4LastFetch=0,wn4Busy=false;
+  var wn4Labels={pothole:"Pothole",flood:"Flooding",accident:"Accident",roadwork:"Roadworks",danger:"Dangerous road",traffic:"Traffic disruption",closure:"Road closure"};
+  function wn4Device(){if(wn4DeviceId)return wn4DeviceId;try{wn4DeviceId=localStorage.getItem("wn_report_device")||"";if(!wn4DeviceId){wn4DeviceId=crypto.randomUUID();localStorage.setItem("wn_report_device",wn4DeviceId);}}catch(e){wn4DeviceId=crypto.randomUUID();}return wn4DeviceId;}
+  function wn4Ago(t){var m=Math.max(0,Math.floor((Date.now()/1000-Number(t||0))/60));return m<1?"Just now":m<60?m+" min ago":m<1440?Math.floor(m/60)+" hr ago":Math.floor(m/1440)+" days ago";}
+  function wn4Expiry(t){var h=Math.max(0,Math.ceil((Number(t||0)-Date.now()/1000)/3600));return h<1?"Expires soon":h<24?"Expires in "+h+"h":"Expires in "+Math.ceil(h/24)+"d";}
+  function wn4ClearMarkers(){wn4Markers.forEach(function(m){try{m.remove();}catch(e){}});wn4Markers=[];}
+  function wn4DrawMarkers(){wn4ClearMarkers();if(!map||typeof maplibregl==="undefined")return;wn4Reports.forEach(function(r){var n=document.createElement("button");n.type="button";n.className="wn4-report-pin wn4-"+r.type;n.textContent=r.type==="flood"?"≈":r.type==="closure"?"×":r.type==="roadwork"?"⚒":"!";n.setAttribute("aria-label",wn4Labels[r.type]||"Road report");n.onclick=function(){wn4OpenPanel();var card=el("wn4-report-"+r.id);if(card)card.scrollIntoView({behavior:"smooth",block:"center"});};wn4Markers.push(new maplibregl.Marker({element:n,anchor:"bottom"}).setLngLat([Number(r.lon),Number(r.lat)]).addTo(map));});}
+  function wn4RenderList(){var list=el("wn4List");if(!list)return;if(!wn4Reports.length){list.innerHTML='<div class="wn4-empty">No active community reports nearby. Old reports expire automatically.</div>';return;}list.innerHTML=wn4Reports.map(function(r){var desc=r.description?'<p>'+escapeHtml(r.description)+'</p>':"",dist=fix?fmtDist(metersBetween(fix.lng,fix.lat,Number(r.lon),Number(r.lat))):"";return '<article class="wn4-report-card" id="wn4-report-'+escapeHtml(r.id)+'"><div class="wn4-card-top"><strong>'+escapeHtml(wn4Labels[r.type]||"Road report")+'</strong><span>'+escapeHtml(wn4Ago(r.created_at))+'</span></div>'+desc+'<div class="wn4-card-meta">'+escapeHtml(dist)+' away · '+escapeHtml(wn4Expiry(r.expires_at))+'</div><div class="wn4-votes"><button type="button" data-report="'+escapeHtml(r.id)+'" data-vote="1">▲ Confirm '+Number(r.upvotes||0)+'</button><button type="button" data-report="'+escapeHtml(r.id)+'" data-vote="-1">▼ Not accurate '+Number(r.downvotes||0)+'</button></div><small class="wn4-source">Community report · not an official alert</small></article>';}).join("");list.querySelectorAll("button[data-report]").forEach(function(b){b.onclick=function(){wn4Vote(b.dataset.report,Number(b.dataset.vote));};});}
+  async function wn4LoadReports(force){if(wn4Busy||!map)return;if(!force&&Date.now()-wn4LastFetch<45000)return;var c=fix?{lat:fix.lat,lon:fix.lng}:{lat:map.getCenter().lat,lon:map.getCenter().lng};if(!c||!Number.isFinite(Number(c.lat))||!Number.isFinite(Number(c.lon)))return;wn4Busy=true;try{var r=await fetch(WN4_API+"/reports?lat="+encodeURIComponent(c.lat)+"&lon="+encodeURIComponent(c.lon)+"&radius=10000",{headers:{Accept:"application/json"},signal:AbortSignal.timeout(9000)});if(!r.ok)throw new Error("Reports HTTP "+r.status);var data=await r.json();wn4Reports=(data.reports||[]).filter(function(x){return Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lon))&&metersBetween(Number(c.lon),Number(c.lat),Number(x.lon),Number(x.lat))<=10000;});wn4LastFetch=Date.now();wn4RenderList();wn4DrawMarkers();var count=el("wn4Count");if(count)count.textContent=wn4Reports.length+" active nearby";}catch(e){console.warn("[Wonder Navigation] Reports unavailable:",e);var list=el("wn4List");if(list&&!wn4Reports.length)list.innerHTML='<div class="wn4-empty">Community reports could not load. Check your connection and refresh.</div>';}finally{wn4Busy=false;}}
+  function wn4OpenPanel(){var p=el("wn4Panel");if(!p)return;p.classList.add("show");p.setAttribute("aria-hidden","false");if(fix){el("wn4Lat").value=String(fix.lat);el("wn4Lon").value=String(fix.lng);}wn4LoadReports(true);}
+  function wn4ClosePanel(){var p=el("wn4Panel");if(p){p.classList.remove("show");p.setAttribute("aria-hidden","true");}}
+  bind("btnRoadReports","onclick",wn4OpenPanel);bind("wn4Close","onclick",wn4ClosePanel);bind("wn4Refresh","onclick",function(){wn4LoadReports(true);});
+  bind("wn4UseMapCenter","onclick",function(){if(!map)return;var c=map.getCenter();el("wn4Lat").value=String(c.lat);el("wn4Lon").value=String(c.lng);el("wn4Location").textContent="Report location: map centre";});
+  bind("wn4UseMyLocation","onclick",function(){if(!fix){status("Waiting for GPS location…");return;}el("wn4Lat").value=String(fix.lat);el("wn4Lon").value=String(fix.lng);el("wn4Location").textContent="Report location: current GPS position";});
+  bind("wn4Form","onsubmit",async function(e){e.preventDefault();var type=el("wn4Type").value,lat=Number(el("wn4Lat").value),lon=Number(el("wn4Lon").value),description=el("wn4Description").value.trim(),button=el("wn4Submit");if(!Number.isFinite(lat)||!Number.isFinite(lon)){status("Choose a report location first");return;}button.disabled=true;button.textContent="Submitting…";try{var r=await fetch(WN4_API+"/reports",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({type:type,lat:lat,lon:lon,description:description,deviceId:wn4Device()}),signal:AbortSignal.timeout(10000)});var data=await r.json();if(!r.ok)throw new Error(data.error||"Could not submit report");el("wn4Description").value="";status("Road report submitted · expires automatically");wn4LastFetch=0;await wn4LoadReports(true);}catch(error){status(error.message||"Report could not be submitted");}finally{button.disabled=false;button.textContent="Submit report";}});
+  async function wn4Vote(id,vote){try{var r=await fetch(WN4_API+"/reports/"+encodeURIComponent(id)+"/vote",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({vote:vote,deviceId:wn4Device()}),signal:AbortSignal.timeout(9000)});var data=await r.json();if(!r.ok)throw new Error(data.error||"Vote failed");if(data.alreadyVoted){status("You have already voted on this report");return;}wn4LastFetch=0;await wn4LoadReports(true);}catch(e){status(e.message||"Could not record vote");}}
+  if(map)map.on("moveend",function(){if(el("wn4Panel")&&el("wn4Panel").classList.contains("show"))wn4LoadReports(false);});
+  var wn4PreviousOnFix=onFix;onFix=function(lng,lat,acc,heading,speed){wn4PreviousOnFix(lng,lat,acc,heading,speed);if(el("wn4Panel")&&el("wn4Panel").classList.contains("show"))wn4LoadReports(false);};
+  bind("wn4Official","onclick",function(){window.open("https://www.i-traffic.co.za/region/Gauteng","_blank","noopener");});
+  wn4Device();
 
 })();

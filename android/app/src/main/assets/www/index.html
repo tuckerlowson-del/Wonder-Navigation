@@ -9,6 +9,16 @@
 <link rel="stylesheet" href="app.css"/>
 </head>
 <body class="night">
+
+<div class="wn4-panel" id="wn4Panel" aria-hidden="true"><section class="wn4-sheet">
+ <div class="wn4-head"><div><strong>Road safety</strong><small id="wn4Count">Community reports</small></div><button type="button" id="wn4Close" aria-label="Close reports">×</button></div>
+ <div class="wn4-official"><div><strong>Official Gauteng traffic updates</strong><small>SANRAL i-TRAFFIC · monitored freeway incidents, roadworks and closures</small></div><button type="button" id="wn4Official">Open official updates ↗</button><small>Freeway incident line: 0800 487 233. Use only when safely stopped. Official coverage is limited to monitored roads.</small></div>
+ <div class="wn4-report-tools"><strong>Nearby community reports</strong><button type="button" id="wn4Refresh">Refresh</button></div><div id="wn4List" class="wn4-list"><div class="wn4-empty">Loading reports…</div></div>
+ <form id="wn4Form" class="wn4-form"><h3>Report a road issue</h3><div class="wn4-location"><span id="wn4Location">Report location: current GPS position</span><button type="button" id="wn4UseMyLocation">Use GPS</button><button type="button" id="wn4UseMapCenter">Use map centre</button></div>
+ <input type="hidden" id="wn4Lat"/><input type="hidden" id="wn4Lon"/><label for="wn4Type">Report type</label><select id="wn4Type"><option value="pothole">Pothole</option><option value="flood">Flooding</option><option value="accident">Accident</option><option value="roadwork">Roadworks</option><option value="danger">Dangerous road</option><option value="traffic">Traffic disruption</option><option value="closure">Road closure</option></select>
+ <label for="wn4Description">Short description (optional)</label><textarea id="wn4Description" maxlength="180" rows="2" placeholder="Keep it brief. Do not report while driving."></textarea><button type="submit" id="wn4Submit">Submit report</button><small>Reports are shared with other Wonder Navigation users. Community votes help confirm them, and each report expires automatically. Do not use community reports as official or emergency information.</small></form>
+</section></div>
+
 <script>
 (function(){
   function killSplash(){
@@ -99,6 +109,7 @@
     <button type="button" id="btnHomeShortcut">⌂ Home</button>
     <button type="button" id="btnWorkShortcut">▣ Work</button>
     <button type="button" id="btnHistory">History</button>
+    <button type="button" id="btnRoadReports">⚠ Road reports</button>
     <button type="button" data-q="restaurant">Food</button>
     <button type="button" data-q="cafe">Cafe</button>
     <button type="button" data-q="fuel">Fuel</button>
