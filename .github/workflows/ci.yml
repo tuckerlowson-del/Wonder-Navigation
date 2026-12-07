@@ -21,8 +21,32 @@ jobs:
         run: node scripts/prepare-android-webview.mjs
       - name: Lint
         run: npm run lint
-      - name: Check auth invariants
-        run: npm run check:auth
+      - name: Check auth invariants against the wrapped dev server
+        env:
+          DATABASE_URL: ""
+        run: |
+          set -euo pipefail
+          npm run dev -- --host 127.0.0.1 > "$RUNNER_TEMP/novanav-vite.log" 2>&1 &
+          VITE_PID=$!
+          trap 'kill "$VITE_PID" 2>/dev/null || true' EXIT
+          READY=0
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/__app-env >/dev/null; then
+              READY=1
+              break
+            fi
+            if ! kill -0 "$VITE_PID" 2>/dev/null; then
+              cat "$RUNNER_TEMP/novanav-vite.log"
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            cat "$RUNNER_TEMP/novanav-vite.log"
+            echo "::error::Wrapped Vite dev server did not become ready."
+            exit 1
+          fi
+          npm run check:auth -- --dev-url http://127.0.0.1:8080
       - name: Check bundled Android assets
         run: npm run check:android-assets
       - name: Typecheck
