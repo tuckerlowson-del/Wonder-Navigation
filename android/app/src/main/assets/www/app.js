@@ -140,9 +140,9 @@
       function finish() { if (done) return; done = true; resolve(); }
       setTimeout(finish, 2500);
       try {
-        if (window.WonderNative && window.WonderNative.speak) { window.WonderNative.speak("Wonder Navigation", cfg.voiceURI || "", 0.92); setTimeout(finish, 1200); return; }
+        if (window.WonderNative && window.WonderNative.speak) { window.WonderNative.speak("NovaNav", cfg.voiceURI || "", 0.92); setTimeout(finish, 1200); return; }
         if (!window.speechSynthesis) { finish(); return; }
-        var u = new SpeechSynthesisUtterance("Wonder Navigation");
+        var u = new SpeechSynthesisUtterance("NovaNav");
         u.rate = 0.92; u.pitch = 1.05;
         var v = pickFemaleVoice(); if (v) u.voice = v;
         u.onend = finish; u.onerror = finish;
@@ -168,7 +168,7 @@
     hideSplash();
   }
   const TUTOR = [
-    { t: "Welcome to Wonder Navigation", p: "Cinematic night HUD, live guidance, business search, and full customisation." },
+    { t: "Welcome to NovaNav", p: "Cinematic night HUD, live guidance, business search, and full customisation." },
     { t: "Search & businesses", p: "Type any place or tap a category. Results show as cards. Tap Navigate." },
     { t: "Drive mode", p: "Glowing route, next-turn banner, journey progress, speed, and spoken guidance." },
     { t: "Make it yours", p: "Settings: colours, 3D pitch, units, voices, sounds." }
@@ -661,7 +661,7 @@
     var reviewUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(reviewQuery);
     el("detailMeta").innerHTML = '<div class="place-facts"><span class="place-source">Place details · OpenStreetMap</span>' +
       facts.map(function (fact) { return '<div class="place-fact"><b>' + escapeHtml(fact[0]) + '</b><span>' + escapeHtml(fact[1]) + '</span></div>'; }).join("") +
-      '<div class="place-reviews"><b>Ratings & reviews</b><span>Open the matching Google Maps listing to see its current public rating and visitor reviews. Wonder Navigation does not invent or display unverified scores.</span><a class="review-link" href="' + reviewUrl + '" target="_blank" rel="noopener noreferrer">See ratings & reviews ↗</a></div></div>';
+      '<div class="place-reviews"><b>Ratings & reviews</b><span>Open the matching Google Maps listing to see its current public rating and visitor reviews. NovaNav does not invent or display unverified scores.</span><a class="review-link" href="' + reviewUrl + '" target="_blank" rel="noopener noreferrer">See ratings & reviews ↗</a></div></div>';
     loadPlaceImage(item, token);
     el("detail").classList.add("show"); el("hits").classList.remove("show");
     var lng = +item.lon, lat = +item.lat;
@@ -698,11 +698,11 @@
     var link = "https://www.openstreetmap.org/?mlat=" + fix.lat.toFixed(6) + "&mlon=" + fix.lng.toFixed(6) + "#map=17/" + fix.lat.toFixed(6) + "/" + fix.lng.toFixed(6);
     var message = "My current location: " + link;
     if (window.WonderNative && window.WonderNative.shareText) window.WonderNative.shareText(message);
-    else if (navigator.share) navigator.share({ title: "My Wonder Navigation location", text: message }).catch(function () {});
+    else if (navigator.share) navigator.share({ title: "My NovaNav location", text: message }).catch(function () {});
     else status("Location sharing is unavailable on this device");
     sfx("ok");
   });
-  bind("btnTestVoice", "onclick", function () { lastSpoken = ""; speak("Hello. This is your Wonder Navigation voice guidance."); if (!window.WonderNative) status("Using your phone's available browser voice"); sfx("tap"); });
+  bind("btnTestVoice", "onclick", function () { lastSpoken = ""; speak("Hello. This is your NovaNav voice guidance."); if (!window.WonderNative) status("Using your phone's available browser voice"); sfx("tap"); });
   bind("btnInstallVoice", "onclick", function () { if (window.WonderNative && window.WonderNative.openTtsSettings) window.WonderNative.openTtsSettings(); else if (window.WonderNative && window.WonderNative.installTtsVoiceData) window.WonderNative.installTtsVoiceData(); else status("Open Android Settings, then Text-to-speech output"); sfx("tap"); });
   function closeVoiceSetup() { var panel = el("voiceSetup"); if (panel) panel.classList.remove("show"); cfg.voiceSetupSeen = true; save(); }
   function showVoiceSetupIfNeeded() {
@@ -715,14 +715,14 @@
   bind("btnVoiceSetup", "onclick", function () { if (window.WonderNative && window.WonderNative.openTtsSettings) window.WonderNative.openTtsSettings(); closeVoiceSetup(); });
   bind("btnVoiceSetupLater", "onclick", closeVoiceSetup);
   function makeBackup() {
-    var data = { app: "Wonder Navigation", schema: 1, createdAt: new Date().toISOString(), data: {} };
+    var data = { app: "NovaNav", legacyApp: "Wonder Navigation", schema: 1, createdAt: new Date().toISOString(), data: {} };
     Object.keys(localStorage).filter(function (k) { return k.indexOf("wn_") === 0; }).forEach(function (k) { data.data[k] = localStorage.getItem(k); });
     return JSON.stringify(data, null, 2);
   }
   window.importBackupFromNative = function (raw) {
     try {
       var backup = JSON.parse(raw);
-      if (!backup || backup.app !== "Wonder Navigation" || !backup.data || typeof backup.data !== "object") throw new Error("Invalid backup file");
+      if (!backup || (backup.app !== "NovaNav" && backup.app !== "Wonder Navigation") || !backup.data || typeof backup.data !== "object") throw new Error("Invalid backup file");
       Object.keys(backup.data).forEach(function (k) { if (k.indexOf("wn_") === 0 && typeof backup.data[k] === "string") localStorage.setItem(k, backup.data[k]); });
       status("Backup restored. Reloading…");
       setTimeout(function () { location.reload(); }, 500);
