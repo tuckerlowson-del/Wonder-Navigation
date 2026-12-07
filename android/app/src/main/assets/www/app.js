@@ -368,13 +368,22 @@
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
     return { lat: String(lat), lon: String(lng), name: "Pinned coordinates", display_name: lat.toFixed(6) + ", " + lng.toFixed(6), type: "coordinates", class: "coordinate", address: { country: "" }, extratags: {}, namedetails: { name: "Pinned coordinates" } };
   }
-  function relevanceDistance(item, raw) {
-    var d = fix ? metersBetween(fix.lng, fix.lat, +item.lon, +item.lat) : 0;
+  function placeRelevance(item, raw) {
     var tokens = raw.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-    var name = getPlaceName(item).toLowerCase();
-    var overlap = tokens.filter(function (t) { return name.indexOf(t) >= 0; }).length;
-    var relevance = tokens.length ? overlap / tokens.length : 0;
-    return d + (1 - relevance) * 2200;
+    var name = getPlaceName(item).toLowerCase(), address = String(item.display_name || "").toLowerCase();
+    var overlap = tokens.filter(function (t) { return name.indexOf(t) >= 0 || address.indexOf(t) >= 0; }).length;
+    return tokens.length ? overlap / tokens.length : 0;
+  }
+  function placeDistance(item) {
+    return fix ? metersBetween(fix.lng, fix.lat, +item.lon, +item.lat) : Infinity;
+  }
+  function sortNearbyFirst(list, raw) {
+    if (!fix) return list.sort(function (a, b) { return placeRelevance(b, raw) - placeRelevance(a, raw); });
+    return list.sort(function (a, b) {
+      var delta = placeDistance(a) - placeDistance(b);
+      if (Math.abs(delta) > 250) return delta;
+      return placeRelevance(b, raw) - placeRelevance(a, raw) || delta;
+    });
   }
   async function search(q) {
     if (!q || !q.trim()) return;
@@ -402,11 +411,12 @@
           if (cc) list = list.filter(function (x) { return !x.address.country_code || x.address.country_code === cc; });
         }
       } catch (photonError) { console.warn("Nearby place search fallback:", photonError); }
-      if (list.length < 3) {
-        var viewbox = "";
-        if (fix) { var d = 0.3; viewbox = "&viewbox=" + (fix.lng-d) + "," + (fix.lat+d) + "," + (fix.lng+d) + "," + (fix.lat-d); }
-        var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) +
-          "&limit=25&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
+      // Always merge a locally bounded Nominatim pass, not only when Photon has few hits.
+      var viewbox = "";
+      if (fix) { var d = 0.22; viewbox = "&viewbox=" + (fix.lng-d) + "," + (fix.lat+d) + "," + (fix.lng+d) + "," + (fix.lat-d) + "&bounded=1"; }
+      var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) +
+        "&limit=40&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
+      try {
         var nr = await fetch(nomUrl, { headers: { Accept: "application/json" } });
         if (requestId !== searchRequestId) return;
         if (nr.ok) {
@@ -416,10 +426,14 @@
             if (!list.some(function (x) { return (+x.lat).toFixed(5) + ":" + (+x.lon).toFixed(5) === key; })) list.push(item);
           });
         }
-      }
+      } catch (nomError) { console.warn("Nearby search fallback:", nomError); }
       if (requestId !== searchRequestId) return;
       if (!list.length) { el("hits").innerHTML = '<div class="row"><small>No matching places found nearby. Try a shorter name.</small></div>'; status(""); sfx("error"); return; }
-      list.sort(function (a, b) { return relevanceDistance(a, raw) - relevanceDistance(b, raw); });
+      if (fix) {
+        var nearby = list.filter(function (item) { return placeDistance(item) <= 30000; });
+        if (nearby.length) list = nearby;
+      }
+      sortNearbyFirst(list, raw);
       recents.unshift({ q: raw, at: Date.now() }); saveRecents();
       el("hits").innerHTML = list.slice(0, 25).map(function (item, i) {
         var name = getPlaceName(item), country = (item.address && item.address.country) || "";
@@ -428,7 +442,7 @@
         return '<button type="button" class="row" data-i="' + i + '"><div class="title">' + escapeHtml(name) + '</div><small>' + escapeHtml(item.display_name) + '</small><span class="tag">' + escapeHtml(tag) + (country ? " · " + escapeHtml(country) : "") + escapeHtml(distanceLabel) + "</span></button>";
       }).join("");
       el("hits").querySelectorAll(".row").forEach(function (btn) { btn.onclick = function () { openDetail(list[+btn.dataset.i]); sfx("tap"); }; });
-      status(list.length + " nearby matches · sorted by distance"); sfx("ok");
+      status(list.length + " matches · closest places first"); sfx("ok");
     } catch (e) {
       if (requestId !== searchRequestId) return;
       status("Search unavailable — check connection");
