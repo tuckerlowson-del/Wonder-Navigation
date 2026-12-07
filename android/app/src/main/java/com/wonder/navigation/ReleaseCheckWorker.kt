@@ -99,7 +99,7 @@ class ReleaseCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         )
         val notification = NotificationCompat.Builder(applicationContext, UpdateNotifications.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("Wonder Navigation update available")
+            .setContentTitle("NovaNav update available")
             .setContentText("DEV BUILD $tag is ready. Open Wonder Navigation to download it.")
             .setStyle(NotificationCompat.BigTextStyle().bigText("A newer Wonder Navigation APK ($tag) is available. Open the app to download and install it."))
             .setContentIntent(pending)
