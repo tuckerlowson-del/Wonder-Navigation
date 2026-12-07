@@ -3,9 +3,27 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val stableStorePath = System.getenv("WONDER_KEYSTORE_FILE").orEmpty()
+val stableStorePassword = System.getenv("WONDER_KEYSTORE_PASSWORD").orEmpty()
+val stableKeyAlias = System.getenv("WONDER_KEY_ALIAS").orEmpty()
+val stableKeyPassword = System.getenv("WONDER_KEY_PASSWORD").orEmpty()
+val stableSigningReady = stableStorePath.isNotBlank() && stableStorePassword.isNotBlank() &&
+    stableKeyAlias.isNotBlank() && stableKeyPassword.isNotBlank()
+
 android {
     namespace = "com.wonder.navigation"
     compileSdk = 35
+
+    signingConfigs {
+        if (stableSigningReady) {
+            create("wonderStable") {
+                storeFile = file(stableStorePath)
+                storePassword = stableStorePassword
+                keyAlias = stableKeyAlias
+                keyPassword = stableKeyPassword
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.wonder.navigation"
@@ -22,6 +40,7 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            if (stableSigningReady) signingConfig = signingConfigs.getByName("wonderStable")
         }
         release {
             isMinifyEnabled = false
