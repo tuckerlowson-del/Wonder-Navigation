@@ -39,6 +39,8 @@
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
   let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", animId = 0, currentDetail = null, audioCtx = null;
   let userCountry = "za";
+  let detailImageToken = 0;
+  let searchRequestId = 0;
   function applyAccent() {
     document.documentElement.style.setProperty("--accent", cfg.accentColor);
     document.documentElement.style.setProperty("--route", cfg.routeColor);
@@ -354,8 +356,8 @@
         var ac = ((a.address && a.address.country_code) || "").toLowerCase() === cc ? 0 : 1;
         var bc = ((b.address && b.address.country_code) || "").toLowerCase() === cc ? 0 : 1;
         if (ac !== bc) return ac - bc;
-        if (fix) return Math.hypot((+a.lon)-fix.lng,(+a.lat)-fix.lat) - Math.hypot((+b.lon)-fix.lng,(+b.lat)-fix.lat);
-        return 0;
+        if (!fix) return 0;
+        return metersBetween(fix.lng, fix.lat, +a.lon, +a.lat) - metersBetween(fix.lng, fix.lat, +b.lon, +b.lat);
       });
       recents.unshift({ q: raw, at: Date.now() }); saveRecents();
       el("hits").innerHTML = list.map(function (item, i) {
@@ -363,7 +365,8 @@
         var country = (item.address && item.address.country) || "";
         var tag = amenityLabel(item);
         if (tag && name && tag.toLowerCase() === name.toLowerCase()) tag = (item.address && (item.address.suburb || item.address.city || item.address.town)) || "South Africa";
-        return '<button type="button" class="row" data-i="' + i + '"><div class="title">' + escapeHtml(name) + '</div><small>' + escapeHtml(item.display_name) + '</small><span class="tag">' + escapeHtml(tag) + (country ? " · " + escapeHtml(country) : "") + "</span></button>";
+        var distanceLabel = fix ? " · " + fmtDist(metersBetween(fix.lng, fix.lat, +item.lon, +item.lat)) : "";
+        return '<button type="button" class="row" data-i="' + i + '"><div class="title">' + escapeHtml(name) + '</div><small>' + escapeHtml(item.display_name) + '</small><span class="tag">' + escapeHtml(tag) + (country ? " · " + escapeHtml(country) : "") + escapeHtml(distanceLabel) + "</span></button>";
       }).join("");
       el("hits").querySelectorAll(".row").forEach(function (btn) {
         btn.onclick = function () { openDetail(list[+btn.dataset.i]); sfx("tap"); };
@@ -376,14 +379,41 @@
       sfx("error");
     }
   }
+  async function loadPlaceImage(item, token) {
+    var frame = el("detailPhoto"), img = el("detailPhotoImg"), credit = el("detailPhotoCredit");
+    if (!frame || !img) return;
+    frame.hidden = true; img.removeAttribute("src");
+    if (credit) credit.textContent = "";
+    var name = getPlaceName(item);
+    var address = item.address || {};
+    var area = address.city || address.town || address.suburb || address.state || "";
+    var query = [name, area].filter(Boolean).join(" ");
+    try {
+      var endpoint = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(query + " photo") +
+        "&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=1000&format=json&origin=*";
+      var response = await fetch(endpoint, { headers: { Accept: "application/json" } });
+      if (!response.ok) return;
+      var data = await response.json();
+      var pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
+      var page = pages.find(function (p) { return p.imageinfo && p.imageinfo[0] && (p.imageinfo[0].thumburl || p.imageinfo[0].url); });
+      if (!page || token !== detailImageToken) return;
+      var info = page.imageinfo[0];
+      img.onload = function () { if (token === detailImageToken) frame.hidden = false; };
+      img.onerror = function () { frame.hidden = true; };
+      img.src = info.thumburl || info.url;
+      if (credit) credit.textContent = "Photo: Wikimedia Commons · " + (page.title || "Contributor image").replace(/^File:/, "");
+    } catch (e) { console.warn("[Wonder Navigation] Place photo lookup failed:", e); }
+  }
   function openDetail(item) {
     if (!map) return;
     currentDetail = item;
+    var token = ++detailImageToken;
     var name = getPlaceName(item);
     el("detailType").textContent = amenityLabel(item);
     el("detailName").textContent = name;
     el("detailAddr").textContent = item.display_name;
     el("detailMeta").innerHTML = "<span>OpenStreetMap place</span>";
+    loadPlaceImage(item, token);
     el("detail").classList.add("show"); el("hits").classList.remove("show");
     var lng = +item.lon, lat = +item.lat;
     map.flyTo({ center: [lng, lat], zoom: 16, pitch: use3d ? cfg.pitch : 0, duration: 1200 });
@@ -419,6 +449,7 @@
       var route = alts[0];
       session = { dest: dest, route: route, coords: route.geometry.coordinates, steps: route.legs[0].steps, distance: route.distance, duration: route.duration, startedAt: Date.now(), altIndex: 0, alts: alts, pendingReveal: true, currentStep: 0, _spoken: {} };
       window.__wnSession = session;
+      document.body.classList.add("route-active");
       el("routebar").classList.add("show"); el("journey").classList.add("show"); el("maneuver").classList.add("show");
       el("eta").textContent = "…";
       el("routeSum").textContent = "Preparing navigation…";
@@ -427,6 +458,9 @@
       status("Fasten your seatbelts…");
       follow = true; el("btnFollow").classList.add("on");
       drawRoute(session.coords);
+      map.fitBounds(new maplibregl.LngLatBounds().extend([fix.lng, fix.lat]).extend([dest.lng, dest.lat]), {
+        padding: { top: 150, right: 90, bottom: 190, left: 90 }, maxZoom: 16, duration: 900
+      });
       setTimeout(function () {
         if (!session) return;
         session.pendingReveal = false;
@@ -435,7 +469,7 @@
         el("jLeft").textContent = fmtDist(route.distance) + " left";
         el("jEta").textContent = "ETA " + fmtDur(route.duration);
         status("");
-      }, 7000);
+      }, 1400);
     } catch (e) { status("Routing failed — try again."); sfx("error"); }
   }
   function drawRoute(coords) {
@@ -534,14 +568,15 @@
   function updateGuide(lng, lat) {
     if (!session || !session.steps || session.pendingReveal) return;
     var steps = session.steps;
-    var best = 0, bestD = 1e15;
-    for (var i = 0; i < steps.length; i++) {
+    var startAt = Math.max(0, session.currentStep || 0);
+    var best = startAt, bestD = Infinity;
+    for (var i = startAt; i < steps.length; i++) {
       var m = steps[i].maneuver; if (!m || !m.location) continue;
-      var d = Math.hypot(m.location[0] - lng, m.location[1] - lat);
+      var d = metersBetween(lng, lat, m.location[0], m.location[1]);
       if (d < bestD) { bestD = d; best = i; }
     }
     var idx = best;
-    if (bestD < 0.00035 && best + 1 < steps.length) idx = best + 1;
+    if (bestD < 35 && best + 1 < steps.length) idx = best + 1;
     session.currentStep = idx;
     updateTimelineProgress();
     var step = steps[idx];
@@ -612,7 +647,7 @@
     if (typeof maplibregl === "undefined") { status("Map library missing"); return; }
     map = new maplibregl.Map({
       container: "map",
-      style: RASTER_DARK,
+      style: STYLES[cfg.mapStyle] || DARK_STYLE,
       center: [28.0473, -26.2041],
       zoom: 12.5,
       pitch: cfg.pitch,
@@ -693,7 +728,7 @@
     cfg.tut = el("tutorialAgain").checked;
     applyAccent();
     if (styleChanged && map) {
-      map.setStyle(STYLES[cfg.mapStyle] || RASTER_DARK);
+      map.setStyle(STYLES[cfg.mapStyle] || DARK_STYLE);
       map.once("style.load", function () {
         if (session && session.coords) drawRoute(session.coords);
       });
@@ -712,6 +747,7 @@
   bind("btnVoice", "onclick", function () { cfg.voiceOn = !cfg.voiceOn; save(); sfx("ok"); speak(cfg.voiceOn ? "Voice on" : "Voice off"); });
   bind("btnEnd", "onclick", function () {
     session = null; window.__wnSession = null;
+    document.body.classList.remove("route-active");
     el("routebar").classList.remove("show"); el("journey").classList.remove("show"); el("maneuver").classList.remove("show");
     try { if (map.getLayer("route-line")) map.removeLayer("route-line"); if (map.getLayer("route-glow")) map.removeLayer("route-glow"); if (map.getSource("route")) map.removeSource("route"); } catch (e) {}
     sfx("ok");
