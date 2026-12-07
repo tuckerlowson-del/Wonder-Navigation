@@ -268,7 +268,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun openTtsSettings() {
             if (!isTrustedLocalPage()) return
             runOnUiThread {
-                val opened = runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_TTS_SETTINGS)) }.isSuccess
+                val opened = runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }.isSuccess
                 if (!opened) runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }
             }
         }

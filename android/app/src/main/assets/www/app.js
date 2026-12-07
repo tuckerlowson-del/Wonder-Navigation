@@ -575,7 +575,7 @@
     if (!cfg.voiceOn || cfg.voiceSetupSeen) return;
     var voices = [];
     try { voices = window.WonderNative && window.WonderNative.getTtsVoices ? JSON.parse(window.WonderNative.getTtsVoices() || "[]") : (window.speechSynthesis ? speechSynthesis.getVoices() : []); } catch (e) {}
-    if (voices.length) return;
+    if (voices.length && cfg.voiceURI) return;
     var panel = el("voiceSetup"); if (panel) panel.classList.add("show");
   }
   bind("btnVoiceSetup", "onclick", function () { if (window.WonderNative && window.WonderNative.openTtsSettings) window.WonderNative.openTtsSettings(); closeVoiceSetup(); });
