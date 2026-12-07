@@ -235,6 +235,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         @JavascriptInterface fun stopSpeech() { runOnUiThread { tts?.stop() } }
+        @JavascriptInterface fun shareText(text: String) {
+            if (!isTrustedLocalPage()) return
+            runOnUiThread {
+                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text.take(1200)) }
+                startActivity(Intent.createChooser(send, "Share your location"))
+            }
+        }
         @JavascriptInterface fun hasDownloadedUpdate(): Boolean {
             if (!isTrustedLocalPage()) return false
             val name = getSharedPreferences("wonder_navigation_updates", MODE_PRIVATE).getString("downloaded_apk", null) ?: return false
