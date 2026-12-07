@@ -929,6 +929,16 @@
     try { await navigator.clipboard.writeText(report); status("Diagnostic report copied"); }
     catch (error) { status("Clipboard unavailable — select and copy the report"); }
   });
+  bind("btnEmergency", "onclick", function () {
+    var isSouthAfrica = String(userCountry || "za").toLowerCase() === "za";
+    ["btnEmergency112", "btnEmergency10111", "btnEmergency10177"].forEach(function (id) { el(id).hidden = !isSouthAfrica; });
+    el("emergencyRegionNote").hidden = isSouthAfrica;
+    el("emergencySheet").hidden = false;
+  });
+  bind("btnCloseEmergency", "onclick", function () { el("emergencySheet").hidden = true; });
+  bind("btnEmergency112", "onclick", function () { window.location.href = "tel:112"; });
+  bind("btnEmergency10111", "onclick", function () { window.location.href = "tel:10111"; });
+  bind("btnEmergency10177", "onclick", function () { window.location.href = "tel:10177"; });
   bind("btnCloseCoordinates", "onclick", function () {
     el("coordinateSheet").hidden = true;
     if (window._coordinateMarker) { window._coordinateMarker.remove(); window._coordinateMarker = null; }
