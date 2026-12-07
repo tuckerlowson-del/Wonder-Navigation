@@ -130,6 +130,17 @@
   <div id="networkStatus" class="network-status" role="status" aria-live="polite" hidden></div>
   <div id="status"></div>
 </div>
+<div class="panel glass coordinate-sheet" id="coordinateSheet" role="dialog" aria-modal="true" aria-labelledby="coordinateTitle" hidden>
+  <button type="button" class="close-x" id="btnCloseCoordinates" aria-label="Close coordinate inspector">×</button>
+  <p class="timeline-eyebrow">MAP INSPECTOR</p>
+  <h3 id="coordinateTitle">Pinned coordinates</h3>
+  <p id="coordinateText"></p>
+  <div class="detail-actions">
+    <button type="button" class="btn btn-ghost" id="btnCopyCoordinates">Copy coordinates</button>
+    <button type="button" class="btn btn-accent" id="btnRouteToCoordinates">Route here</button>
+  </div>
+  <small>Long-press the map or use right-click to inspect another point.</small>
+</div>
 <div id="timelineSheet" class="timeline-overlay" aria-hidden="true">
   <section class="timeline-sheet glass" role="dialog" aria-modal="true" aria-labelledby="timelineTitle">
     <header class="timeline-head">
