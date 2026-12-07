@@ -7,6 +7,8 @@ concurrency:
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       server_url:
@@ -76,16 +78,9 @@ jobs:
           LATEST_TAG=$(git tag --list 'v[0-9]*' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | sort -V | tail -1)
           if [ -n "$LATEST_TAG" ]; then
             MAX_VERSION=$(printf '%s\n%s\n' "$BUILD_VERSION" "$LATEST_TAG" | sort -V | tail -1)
-            if [ "$MAX_VERSION" != "$BUILD_VERSION" ]; then
-              echo "::error::VERSION ($BUILD_VERSION) is behind the latest published tag ($LATEST_TAG). Bump VERSION before releasing."
+            if [ "$MAX_VERSION" != "$BUILD_VERSION" ] || [ "$BUILD_VERSION" = "$LATEST_TAG" ]; then
+              echo "::error::VERSION ($BUILD_VERSION) must be strictly newer than the latest published tag ($LATEST_TAG). Published versions are immutable; bump VERSION before building."
               exit 1
-            fi
-            if [ "$BUILD_VERSION" = "$LATEST_TAG" ]; then
-              TAG_COMMIT=$(git rev-list -n 1 "v$BUILD_VERSION")
-              if [ "$TAG_COMMIT" != "$GITHUB_SHA" ]; then
-                echo "::error::Version v$BUILD_VERSION already belongs to a different commit."
-                exit 1
-              fi
             fi
           fi
           echo "build_version=$BUILD_VERSION" >> "$GITHUB_OUTPUT"
@@ -178,26 +173,15 @@ jobs:
           tag_name: apk-latest
           name: NovaNav APK (latest)
           body: |
-            **NovaNav DEV BUILD v${{ steps.version.outputs.build_version }}** — debug APK
+            **NovaNav DEV BUILD v${{ steps.version.outputs.build_version }}** — Android debug APK.
 
-            Download **NovaNav.apk** below (direct file, not a zip).
+            Download **NovaNav.apk** below (direct APK, not a ZIP).
 
-              Changes in this build:
-            - Stage 4 road safety: pothole, flood, accident, roadwork, dangerous-road, traffic and closure reports
-            - Shared community reports via Cloudflare D1, one vote per device and automatic expiry
-            - Nearby report markers, confirm / not-accurate voting and refresh
-            - Official SANRAL i-TRAFFIC Gauteng portal shortcut and freeway incident hotline
-            - U-Save search aliases cover Usave, U Save, U-Save and Shoprite Usave name/brand/operator tags
-            - Branch names display before parent brands; OSM queries use a wider catchment while nearby results stay within 3 km
-            - Free OSM/Overpass remains the business-data source; official U-Save store locator is linked if no match is mapped
-            - Community reports are not official alerts; SANRAL's developer API requires a separate key
-            - Reports expire by type; missing map data is not fabricated
+            This latest-download release is a pointer. Use the versioned release for a reproducible build and its exact source history.
 
-            1. Uninstall the old app first
-            2. Install this APK
-            3. Allow Location when asked
+            Before replacing an older build, export a local backup from Settings. If Android reports a signing conflict, install only after preserving that backup; restore it after installation.
 
-            Map tiles, search, and routing need internet.
+            Map tiles, online search, weather and routing require internet. Saved place details and preferences remain on this device.
           files: dist/NovaNav.apk
           overwrite_files: true
           draft: false
@@ -215,22 +199,27 @@ jobs:
           body: |
             **NovaNav DEV BUILD v${{ steps.version.outputs.build_version }}**
 
-            **Phase 2 — Places & discovery**
-            - Nearby search returns fast geocoder results first, then enriches them with local OpenStreetMap data
-            - Added pharmacy, supermarket, hotels, EV charging and ATM discovery categories
-            - Waze-inspired place-selection sheet with photo attribution and an external link to current Google Maps ratings/reviews
-            - Waze-inspired driving screen with a clearer manoeuvre banner and ETA panel
-            - Empty dynamic panels are hidden consistently instead of appearing as blank floating boxes
-            - Map defaults to a dark style; Dark 3D City uses coloured building extrusions and name labels
-            - Map tile-cache and rendering settings tuned for faster startup
+            **Verified Android build**
+            - Bundled Android WebView assets are checked for required map, branding, search and place-detail modules.
+            - Place details include cached offline information, share/copy actions and licensed-photo attribution when a matching image is available.
+            - Search includes Photon autocomplete, recent suggestions and a configurable nearby radius.
+            - Map includes a metric scale and coordinate inspection.
+            - Route planning supports multiple ordered stops and preserves them in trip history.
+            - South African emergency numbers open the phone dialer only; NovaNav does not dispatch emergency services.
+            - Diagnostic reports can be reviewed before copying and exclude GPS coordinates and credentials.
 
-            **Data note:** Photos are sourced from Wikimedia Commons, Wikipedia and Openverse with attribution. Google Maps opens the public reviews page; in-app numeric review scores are not fabricated. 3D building coverage and height/name data vary by location.theme improvements in later updates.
+            **Data and service limits**
+            - Search and place data depend on OpenStreetMap-compatible provider coverage.
+            - Public OSRM routing is driving-profile routing, not live traffic.
+            - Community reports are user-submitted and are not official alerts.
+            - Photos are displayed only when a matching reusable licence and attribution are available.
+            - Offline saved-place details do not imply offline map tiles or offline routing.
 
             Direct APK download below.
           files: |
             dist/NovaNav.apk
             dist/NovaNav-DEV-BUILD-v${{ steps.version.outputs.build_version }}.apk
-          overwrite_files: true
+          overwrite_files: false
           draft: false
           prerelease: true
           make_latest: false
