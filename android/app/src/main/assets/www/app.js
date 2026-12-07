@@ -415,7 +415,7 @@
     var categories = {
       fuel: ['["amenity"="fuel"]'], restaurant: ['["amenity"~"restaurant|fast_food",i]'], cafe: ['["amenity"="cafe"]'],
       parking: ['["amenity"="parking"]'], shop: ['["shop"]'], hospital: ['["amenity"~"hospital|clinic",i]', '["healthcare"]'],
-      pharmacy: ['["amenity"="pharmacy"]'], charge: ['["amenity"="charging_station"]'], "ev charging": ['["amenity"="charging_station"]'], school: ['["amenity"="school"]'], hotel: ['["tourism"="hotel"]'],
+      pharmacy: ['["amenity"="pharmacy"]'], charge: ['["amenity"="charging_station"]'], "ev charging": ['["amenity"="charging_station"]'], "charging station": ['["amenity"="charging_station"]'], atm: ['["amenity"="atm"]'], school: ['["amenity"="school"]'], hotel: ['["tourism"="hotel"]'],
       bank: ['["amenity"="bank"]'], supermarket: ['["shop"="supermarket"]'], food: ['["amenity"~"restaurant|fast_food|cafe",i]'],
       "fast food": ['["amenity"="fast_food"]'], "gas station": ['["amenity"="fuel"]']
     };
@@ -1062,8 +1062,8 @@
         return layer.type === "symbol" && layer.layout && layer.layout["text-field"];
       });
       var beforeId = firstSymbol ? firstSymbol.id : undefined;
-      var heightExpr = ["coalesce", ["to-number", ["get", "render_height"], 0], ["to-number", ["get", "height"], 0], ["*", ["to-number", ["get", "building:levels"], 3], 3]];
-      var baseExpr = ["coalesce", ["to-number", ["get", "render_min_height"], 0], ["to-number", ["get", "min_height"], 0], 0];
+      var heightExpr = ["coalesce", ["to-number", ["get", "render_height"]], ["to-number", ["get", "height"]], ["*", ["to-number", ["get", "building:levels"], 3], 3], 9];
+      var baseExpr = ["coalesce", ["to-number", ["get", "render_min_height"]], ["to-number", ["get", "min_height"]], 0];
       if (cfg.buildings3d && !map.getLayer("wn-buildings-3d")) {
         map.addLayer({
           id: "wn-buildings-3d",
