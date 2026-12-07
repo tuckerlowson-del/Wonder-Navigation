@@ -600,6 +600,7 @@
       routeTo({ lng: +saved.lng, lat: +saved.lat, name: saved.name || (homeQuery ? "Home" : "Work") });
       return;
     }
+    window.__NOVANAV_SEARCH_STATUS = "searching";
     status(wide ? "Searching all areas…" : "Finding real places near you…");
     el("hits").classList.add("show"); el("hits").innerHTML = '<div class="row search-progress"><small>Finding places near you…</small></div>';
     el("routes").classList.remove("show"); el("detail").classList.remove("show"); sfx("search");
@@ -646,6 +647,8 @@
       // Render the fast global geocoders first. A slower Overpass response must not
       // hold the entire search screen hostage.
       var fastResults = await Promise.all([photonPromise, nomPromise, usavePhotonPromise]);
+      window.__NOVANAV_SEARCH_STATUS = "search complete";
+      window.__NOVANAV_LAST_SEARCH_ERROR = "";
       if (requestId !== searchRequestId) return;
       mergePlaceResults(list, fastResults[0]); mergePlaceResults(list, fastResults[1]); mergePlaceResults(list, fastResults[2]);
       if (list.length) {
@@ -678,7 +681,9 @@
       });
     } catch (error) {
       if (requestId !== searchRequestId) return;
-      console.error("[Wonder Navigation] Search failed:", error);
+      console.error("[NovaNav] Search failed:", error);
+      window.__NOVANAV_SEARCH_STATUS = "unavailable";
+      window.__NOVANAV_LAST_SEARCH_ERROR = String(error && error.message || error).slice(0, 180);
       status("Search unavailable — check your connection");
       el("hits").innerHTML = '<div class="row"><small>Search service unavailable. Try again in a moment.</small></div>';
       sfx("error");
@@ -883,6 +888,47 @@
       window._tmpMarker = new maplibregl.Marker({ color: cfg.accentColor }).setLngLat([lng, lat]).addTo(map);
     }
   }
+  function diagnosticSafeError(value) {
+    return String(value || "none")
+      .replace(/https?:\/\/[^\s]+/gi, "[external request]")
+      .replace(/(?:token|api[_-]?key|authorization)[=: ]+[^\s&]+/gi, "[redacted]")
+      .replace(/-?\d{1,3}\.\d{3,}/g, "[number]")
+      .slice(0, 150);
+  }
+  function buildDiagnosticReport() {
+    var appVersion = window.WonderNative && window.WonderNative.appVersion ? window.WonderNative.appVersion() : "Web preview";
+    var provider = window.__NOVANAV_MAP_PROVIDER_INFO || {};
+    var mapState = map && map.isStyleLoaded && map.isStyleLoaded() ? "ready" : "loading/unavailable";
+    return [
+      "NovaNav diagnostic report",
+      "App version: " + appVersion,
+      "Package ID: com.wonder.navigation",
+      "Runtime: " + (window.WonderNative ? "Android WebView" : "Web preview"),
+      "Network: " + (navigator.onLine ? "online" : "offline"),
+      "Map provider: " + (provider.vector || "unavailable"),
+      "Map style: " + cfg.mapStyle,
+      "Map state: " + mapState,
+      "Search providers: Photon, Nominatim, Overpass",
+      "Search status: " + (window.__NOVANAV_SEARCH_STATUS || "not started"),
+      "Routing provider: public OSRM driving service",
+      "Routing status: " + (window.__NOVANAV_ROUTE_STATUS || "not started"),
+      "Last map error: " + diagnosticSafeError(window.__NOVANAV_LAST_MAP_ERROR),
+      "Last search error: " + diagnosticSafeError(window.__NOVANAV_LAST_SEARCH_ERROR),
+      "Last route error: " + diagnosticSafeError(window.__NOVANAV_LAST_ROUTE_ERROR),
+      "Generated: " + new Date().toISOString(),
+      "Privacy: no GPS coordinates, saved places, credentials or access tokens included."
+    ].join("\n");
+  }
+  bind("btnReviewDiagnostics", "onclick", function () {
+    el("diagnosticText").textContent = buildDiagnosticReport();
+    el("diagnosticSheet").hidden = false;
+  });
+  bind("btnCloseDiagnostics", "onclick", function () { el("diagnosticSheet").hidden = true; });
+  bind("btnCopyDiagnostics", "onclick", async function () {
+    var report = el("diagnosticText").textContent || "";
+    try { await navigator.clipboard.writeText(report); status("Diagnostic report copied"); }
+    catch (error) { status("Clipboard unavailable — select and copy the report"); }
+  });
   bind("btnCloseCoordinates", "onclick", function () {
     el("coordinateSheet").hidden = true;
     if (window._coordinateMarker) { window._coordinateMarker.remove(); window._coordinateMarker = null; }
@@ -1015,6 +1061,7 @@
   let routeTo = async function (dest) {
     if (!fix) { status("Need GPS fix first"); sfx("error"); return; }
     if (!map) return;
+    window.__NOVANAV_ROUTE_STATUS = "routing";
     status("Finding best routes…");
     try {
       var url = OSRM + "/route/v1/driving/" + fix.lng + "," + fix.lat + ";" + dest.lng + "," + dest.lat +
@@ -1034,6 +1081,8 @@
       el("routeSum").textContent = "Preparing navigation…";
       el("jLeft").textContent = "Get ready"; el("jEta").textContent = "Starting soon";
       el("maneuverText").textContent = "Fasten your seatbelts";
+      window.__NOVANAV_ROUTE_STATUS = "ready";
+      window.__NOVANAV_LAST_ROUTE_ERROR = "";
       status("Navigation started");
       sfx("navstart");
       speak("Starting navigation. Let's go.");
@@ -1051,7 +1100,12 @@
         el("jEta").textContent = "ETA " + fmtDur(route.duration);
         status("");
       }, 1400);
-    } catch (e) { status("Routing failed — try again."); sfx("error"); }
+    } catch (e) {
+      window.__NOVANAV_ROUTE_STATUS = "unavailable";
+      window.__NOVANAV_LAST_ROUTE_ERROR = String(e && e.message || e).slice(0, 180);
+      status("Routing failed — try again.");
+      sfx("error");
+    }
   };
   function waitForMapStyle() {
     if (!map) return Promise.reject(new Error("Map is unavailable"));
