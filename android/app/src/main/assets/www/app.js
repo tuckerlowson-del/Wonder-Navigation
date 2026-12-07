@@ -1,27 +1,17 @@
 (function () {
   const OSRM = "https://router.project-osrm.org";
   const NOM = "https://nominatim.openstreetmap.org";
-  const RASTER_DARK = window.__WN_RASTER_DARK || {
-    version: 8,
-    sources: { carto: { type: "raster", tiles: [
-      "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-      "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-      "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
-    ], tileSize: 256, attribution: "© OpenStreetMap © CARTO" } },
-    layers: [
-      { id: "background", type: "background", paint: { "background-color": "#0a0c12" } },
-      { id: "carto", type: "raster", source: "carto" }
-    ]
-  };
+  // Use OpenFreeMap hosted styles: no CARTO account or API key is required.
+  const DARK_STYLE = "https://tiles.openfreemap.org/styles/fiord";
   const STYLES = {
-    dark: RASTER_DARK,
-    night: RASTER_DARK,
-    vector: RASTER_DARK,
+    dark: DARK_STYLE,
+    night: DARK_STYLE,
+    vector: "https://tiles.openfreemap.org/styles/liberty",
     liberty: "https://tiles.openfreemap.org/styles/liberty",
     bright: "https://tiles.openfreemap.org/styles/bright",
-    demo: RASTER_DARK
+    demo: DARK_STYLE
   };
-  const FALLBACK = [RASTER_DARK];
+  const FALLBACK = [DARK_STYLE];
   function readStored(key, fallback) {
     try {
       var value = JSON.parse(localStorage.getItem(key) || "null");
@@ -253,16 +243,39 @@
       var w = el("weather"); if (w) w.textContent = t != null ? Math.round(t) + "° · " + (L[c] || "Weather") : "";
     } catch (e) {}
   }
+  function metersBetween(lon1, lat1, lon2, lat2) {
+    var rad = Math.PI / 180, dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
   function onFix(lng, lat, acc, heading, speed) {
-    fix = { lng: lng, lat: lat, acc: acc, heading: heading, speed: speed, at: Date.now() };
+    var accuracy = Number.isFinite(acc) ? acc : 999;
+    var measuredSpeed = Number.isFinite(speed) && speed >= 0 ? speed : 0;
+    if (accuracy > 60) return;
+    var previous = fix;
+    var moved = previous ? metersBetween(previous.lng, previous.lat, lng, lat) : Infinity;
+    var stationaryNoise = !!previous && measuredSpeed < 1.3 &&
+      moved < Math.max(12, Math.min(40, Math.max(accuracy, previous.acc || 0) * 0.8));
+    if (stationaryNoise) {
+      // GPS drift while parked is not movement; hold the last trusted position and heading.
+      speed = 0;
+      lng = previous.lng; lat = previous.lat;
+      heading = previous.heading;
+    } else {
+      speed = accuracy <= 35 ? measuredSpeed : 0;
+      // Android's GPS course/heading is unreliable at walking speed and while stationary.
+      heading = speed > 2.5 && Number.isFinite(heading) && heading >= 0 ? heading : (previous ? previous.heading : null);
+      fix = { lng: lng, lat: lat, acc: accuracy, heading: heading, speed: speed, at: Date.now() };
+    }
     setPuck(lng, lat, heading);
-    var sp = speed != null && speed > 0 ? Math.round(speed * (cfg.units === "mi" ? 2.23694 : 3.6)) : 0;
+    var sp = speed > 1.3 ? Math.round(speed * (cfg.units === "mi" ? 2.23694 : 3.6)) : 0;
     var se = el("speed"); if (se) se.textContent = String(sp);
     var su = el("speedUnit"); if (su) su.textContent = cfg.units === "mi" ? "mph" : "km/h";
     var h = heading != null ? heading : map ? map.getBearing() : 0;
     var needle = el("needle"); if (needle) needle.style.transform = "translateX(-50%) rotate(" + h + "deg)";
     var nowt = Date.now();
-    if (follow && map && (nowt - (window._lastCamAt || 0) > 800)) {
+    if (!stationaryNoise && follow && map && (nowt - (window._lastCamAt || 0) > 1200)) {
       window._lastCamAt = nowt;
       map.easeTo({ center: [lng, lat], bearing: heading != null ? heading : map.getBearing(), pitch: use3d ? cfg.pitch : 0, zoom: Math.max(map.getZoom(), 15.8), duration: 450, essential: true });
     }
@@ -533,7 +546,8 @@
     updateTimelineProgress();
     var step = steps[idx];
     if (!step) return;
-    var dist = step.distance || 0;
+    var maneuverLocation = step.maneuver && step.maneuver.location;
+    var dist = maneuverLocation ? metersBetween(lng, lat, maneuverLocation[0], maneuverLocation[1]) : (step.distance || 0);
     var type = (step.maneuver && step.maneuver.type) || "";
     var modifier = (step.maneuver && step.maneuver.modifier) || "";
     var road = step.name || "";
@@ -565,12 +579,19 @@
     } catch (e) {}
     if (!session._spoken) session._spoken = {};
     var key = idx + ":" + type + ":" + modifier;
-    var bands = [
-      { max: 80,  code: "now", phrase: base },
-      { max: 250, code: "near", phrase: "In " + fmtDist(dist) + ", " + base.toLowerCase() },
-      { max: 600, code: "mid", phrase: "In " + fmtDist(dist) + ", " + base.toLowerCase() },
-      { max: 1500, code: "far", phrase: "In " + fmtDist(dist) + ", " + base.toLowerCase() }
-    ];
+    function speechDistance(m) {
+      if (cfg.units === "mi") return Math.max(50, Math.round(m / 160.934) * 0.1).toFixed(1) + " miles";
+      return Math.max(20, Math.round(m / 25) * 25) + " metres";
+    }
+    var isArrival = type === "arrive" || type === "notification";
+    var bands = isArrival
+      ? [{ max: 35, code: "arrive", phrase: "You have reached your destination" }]
+      : [
+          { max: 80, code: "now", phrase: base },
+          { max: 250, code: "near", phrase: "In " + speechDistance(dist) + ", " + base.toLowerCase() },
+          { max: 600, code: "mid", phrase: "In " + speechDistance(dist) + ", " + base.toLowerCase() },
+          { max: 1500, code: "far", phrase: "In " + speechDistance(dist) + ", " + base.toLowerCase() }
+        ];
     for (var b = 0; b < bands.length; b++) {
       var band = bands[b];
       if (dist <= band.max) {
