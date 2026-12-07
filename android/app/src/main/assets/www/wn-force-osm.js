@@ -1,31 +1,25 @@
 (function(){
   try {
-    var OSM = {
+    var OSM = window.__WN_OSM_DARK || {
       version: 8,
-      name: "Wonder Night OSM",
+      name: "NovaNav Dark",
       sources: {
-        osm: {
+        basemap: {
           type: "raster",
           tiles: [
-            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-            "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+            "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+            "https://tile.openstreetmap.de/{z}/{x}/{y}.png",
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           ],
           tileSize: 256,
-          attribution: "© OpenStreetMap contributors",
-          maxzoom: 19
+          attribution: "© OpenStreetMap © CARTO",
+          maxzoom: 20
         }
       },
       layers: [
-        { id: "background", type: "background", paint: { "background-color": "#0a0c12" } },
-        { id: "osm", type: "raster", source: "osm", paint: {
-          "raster-opacity": 1,
-          "raster-saturation": -0.55,
-          "raster-brightness-min": 0.02,
-          "raster-brightness-max": 0.9,
-          "raster-contrast": 0.18
-        }}
+        { id: "background", type: "background", paint: { "background-color": "#0b1526" } },
+        { id: "basemap", type: "raster", source: "basemap", paint: { "raster-opacity": 1 } }
       ]
     };
     window.__WN_RASTER_DARK = OSM;
@@ -34,7 +28,7 @@
 
     function hideLoading() {
       var ml = document.getElementById("map-loading");
-      if (ml) ml.classList.add("hide");
+      if (ml) { ml.classList.add("hide"); ml.style.display = "none"; }
     }
 
     function forceStyle(m) {
@@ -55,13 +49,14 @@
           var st = m.getStyle && m.getStyle();
           var src = (st && st.sources) || {};
           var keys = Object.keys(src);
-          var needsOsm = !keys.length;
+          var needs = !keys.length;
           keys.forEach(function (k) {
             var t = src[k] && src[k].tiles;
-            if (!t || !t.length) needsOsm = true;
-            else if (t.some(function (u) { return /carto|openfreemap|maptiler|mapbox/i.test(String(u)); })) needsOsm = true;
+            if (!t || !t.length) needs = true;
+            // Only replace broken paid/key styles — keep carto/OSM
+            else if (t.some(function (u) { return /maptiler|mapbox|openfreemap/i.test(String(u)); })) needs = true;
           });
-          if (needsOsm || n === 1 || n === 3 || n === 6) forceStyle(m);
+          if (needs || n === 1 || n === 3) forceStyle(m);
           else hideLoading();
         } catch (e) { hideLoading(); }
         if (n > 12) clearInterval(iv);
@@ -69,7 +64,6 @@
       if (n > 40) clearInterval(iv);
     }, 400);
 
-    // Never leave the user stuck on LOADING MAP
     setTimeout(hideLoading, 4500);
     setTimeout(hideLoading, 9000);
   } catch (e) {}
