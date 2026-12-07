@@ -2,39 +2,54 @@
   try {
     if (typeof maplibregl === "undefined" || maplibregl.__wnWrapped) return;
 
-    // Use the same CARTO dark raster style as the main app. Do not call
-    // setStyle() in response to tile errors: doing so reloads every tile and
-    // can leave the map permanently blank on slower mobile connections.
-    var DARK_STYLE = {
+    // PURE free OpenStreetMap — no API key, works on every device
+    var OSM_DARK = {
       version: 8,
-      name: "Wonder Night",
+      name: "Wonder Night OSM",
       sources: {
-        carto: {
+        osm: {
           type: "raster",
           tiles: [
-            "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-            "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-            "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png"
           ],
           tileSize: 256,
-          attribution: "© OpenStreetMap contributors © CARTO",
-          maxzoom: 20
+          attribution: "© OpenStreetMap",
+          maxzoom: 19
         }
       },
       layers: [
-        { id: "background", type: "background", paint: { "background-color": "#101a28" } },
-        { id: "carto-dark", type: "raster", source: "carto" }
+        {
+          id: "background",
+          type: "background",
+          paint: { "background-color": "#0a0c12" }
+        },
+        {
+          id: "osm",
+          type: "raster",
+          source: "osm",
+          paint: {
+            "raster-opacity": 1,
+            "raster-saturation": -0.6,
+            "raster-brightness-min": 0.02,
+            "raster-brightness-max": 0.88,
+            "raster-contrast": 0.2
+          }
+        }
       ]
     };
 
-    window.__WN_OSM_DARK = DARK_STYLE;
-    window.__WN_OPEN_DARK = DARK_STYLE;
+    window.__WN_OSM_DARK = OSM_DARK;
+    window.__WN_OPEN_DARK = OSM_DARK;
+    window.__WN_RASTER_DARK = OSM_DARK;
     maplibregl.__wnWrapped = true;
 
     var OriginalMap = maplibregl.Map;
     function WonderMap(options) {
       options = options || {};
-      options.style = DARK_STYLE;
+      options.style = OSM_DARK;
       options.failIfMajorPerformanceCaveat = false;
       options.antialias = true;
 
@@ -47,14 +62,18 @@
         var status = document.getElementById("status");
         if (status) status.textContent = "";
         try { map.resize(); } catch (e) {}
+        // Ensure we are not stuck at 0,0
+        try {
+          var c = map.getCenter();
+          if (!c || (Math.abs(c.lng) < 0.01 && Math.abs(c.lat) < 0.01)) {
+            map.jumpTo({ center: [28.0473, -26.2041], zoom: 12.5, pitch: 55 });
+          }
+        } catch (e) {}
       });
 
-      // Report tile errors without resetting the style. MapLibre retries
-      // transient requests itself; repeated setStyle() calls prevent tiles
-      // from ever finishing on mobile networks.
       map.on("error", function (event) {
         var error = event && event.error;
-        if (error) console.warn("[Wonder Navigation] Map tile/style error:", error.message || error);
+        if (error) console.warn("[Wonder] Map error:", error.message || error);
       });
 
       if (typeof ResizeObserver !== "undefined") {
@@ -72,6 +91,6 @@
     Object.setPrototypeOf(WonderMap, OriginalMap);
     maplibregl.Map = WonderMap;
   } catch (error) {
-    console.error("[Wonder Navigation] Map setup failed:", error);
+    console.error("[Wonder] Map setup failed:", error);
   }
 })();
