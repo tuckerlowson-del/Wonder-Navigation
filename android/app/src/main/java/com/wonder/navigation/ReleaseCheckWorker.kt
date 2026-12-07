@@ -49,8 +49,11 @@ class ReleaseCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             var releaseUrl: String? = null
             for (i in 0 until releases.length()) {
                 val release = releases.getJSONObject(i)
-                if (!release.optBoolean("draft", false) && release.optBoolean("prerelease", false)) {
-                    latestTag = release.optString("tag_name")
+                val tag = release.optString("tag_name")
+                if (!release.optBoolean("draft", false) &&
+                    release.optBoolean("prerelease", false) &&
+                    Regex("^v\\d+\\.\\d+\\.\\d+$").matches(tag)) {
+                    latestTag = tag
                     releaseUrl = release.optString("html_url")
                     break
                 }
