@@ -18,7 +18,10 @@
   const recents = readStored("wn_recents", []);
   const tripHistory = readStored("wn_trip_history", []);
   const locationTimeline = readStored("wn_location_timeline", []);
-  const plannedStops = readStored("wn_planned_stops", []);
+  const storedPlannedStops = readStored("wn_planned_stops", []);
+  const plannedStops = Array.isArray(storedPlannedStops) ? storedPlannedStops.filter(function (stop) {
+    return stop && Number.isFinite(Number(stop.lat)) && Number.isFinite(Number(stop.lng != null ? stop.lng : stop.lon));
+  }).slice(0, 8) : [];
   let savedHome = readStored("wn_home", null);
   let savedWork = readStored("wn_work", null);
   const cfg = {
@@ -967,6 +970,22 @@
     routeTo({ lng: +currentDetail.lon, lat: +currentDetail.lat, name: currentDetail.display_name });
     el("detail").classList.remove("show");
   });
+  bind("btnRoutePlan", "onclick", openRouteStops);
+  bind("btnCloseRouteStops", "onclick", function () { el("routeStopsSheet").hidden = true; });
+  bind("btnClearPlannedStops", "onclick", function () {
+    plannedStops.splice(0, plannedStops.length);
+    savePlannedStopOrder();
+    status("Route plan cleared");
+  });
+  bind("btnStartPlannedRoute", "onclick", async function () {
+    if (!plannedStops.length) return;
+    if (!fix) { status("Waiting for GPS before starting the route"); sfx("error"); return; }
+    var finalStop = plannedStops[plannedStops.length - 1];
+    var destination = Object.assign({}, finalStop, { stops: plannedStops.slice(0, -1) });
+    el("routeStopsSheet").hidden = true;
+    await routeTo(destination);
+  });
+  bind("btnAddStop", "onclick", function () { if (currentDetail) addPlannedStop(currentDetail); });
   bind("btnFav", "onclick", function () {
     if (!currentDetail) return;
     var saved = placeSnapshot(currentDetail);
@@ -1280,6 +1299,131 @@
     if (kind === "home") savedHome = value; else savedWork = value;
     saveHomeWork(); renderSavedShortcuts();
     status((kind === "home" ? "Home" : "Work") + " location saved with cached details"); sfx("ok");
+  }
+  function plannedStopDistance(a, b) {
+    var latScale = 111320;
+    var midLat = (Number(a.lat) + Number(b.lat)) / 2 * Math.PI / 180;
+    var dy = (Number(a.lat) - Number(b.lat)) * latScale;
+    var dx = (Number(a.lng != null ? a.lng : a.lon) - Number(b.lng != null ? b.lng : b.lon)) * latScale * Math.cos(midLat);
+    return Math.hypot(dx, dy);
+  }
+  function savePlannedStopOrder() {
+    savePlannedStops();
+    renderPlannedStops();
+  }
+  function movePlannedStop(index, delta) {
+    var next = index + delta;
+    if (next < 0 || next >= plannedStops.length) return;
+    var item = plannedStops.splice(index, 1)[0];
+    plannedStops.splice(next, 0, item);
+    savePlannedStopOrder();
+  }
+  function removePlannedStop(index) {
+    if (index < 0 || index >= plannedStops.length) return;
+    plannedStops.splice(index, 1);
+    savePlannedStopOrder();
+  }
+  function addPlannedStop(item) {
+    if (!item) return;
+    var stop = placeSnapshot(item);
+    if (!Number.isFinite(stop.lat) || !Number.isFinite(stop.lng)) {
+      status("This place does not have usable coordinates");
+      sfx("error");
+      return;
+    }
+    if (plannedStops.length >= 8) {
+      status("A route can contain up to 8 planned stops");
+      sfx("error");
+      return;
+    }
+    if (plannedStops.some(function (existing) { return plannedStopDistance(existing, stop) < 30; })) {
+      status("That place is already in your route plan");
+      sfx("tap");
+      return;
+    }
+    plannedStops.push(stop);
+    savePlannedStopOrder();
+    el("detail").classList.remove("show");
+    openRouteStops();
+    status("Added " + stop.name + " to your route plan");
+    sfx("ok");
+  }
+  function renderPlannedStops() {
+    var list = el("plannedStopsList");
+    var summary = el("plannedStopsSummary");
+    var start = el("btnStartPlannedRoute");
+    var routeButton = el("btnRoutePlan");
+    if (routeButton) routeButton.textContent = plannedStops.length ? "Stops " + plannedStops.length : "Stops";
+    if (summary) summary.textContent = plannedStops.length
+      ? plannedStops.length + " planned stop" + (plannedStops.length === 1 ? "" : "s") + " · drag to reorder · the last stop is your destination"
+      : "Add places from their detail cards. Drag stops to reorder, or use the arrows.";
+    if (start) start.disabled = plannedStops.length === 0 || !fix;
+    if (!list) return;
+    list.replaceChildren();
+    var draggedIndex = null;
+    plannedStops.forEach(function (stop, index) {
+      var row = document.createElement("div");
+      row.className = "planned-stop";
+      row.draggable = true;
+      row.setAttribute("aria-label", "Route stop " + (index + 1) + ": " + stop.name);
+      var handle = document.createElement("span");
+      handle.className = "planned-stop-handle";
+      handle.textContent = "⋮⋮";
+      handle.setAttribute("aria-hidden", "true");
+      var copy = document.createElement("div");
+      copy.className = "planned-stop-copy";
+      var title = document.createElement("strong");
+      title.textContent = (index + 1) + ". " + (stop.name || "Stop");
+      var address = document.createElement("small");
+      address.textContent = stop.display_name || "Saved place";
+      copy.appendChild(title);
+      copy.appendChild(address);
+      var controls = document.createElement("div");
+      controls.className = "planned-stop-controls";
+      [["↑", -1, "Move stop up"], ["↓", 1, "Move stop down"]].forEach(function (entry) {
+        var move = document.createElement("button");
+        move.type = "button";
+        move.textContent = entry[0];
+        move.disabled = index + entry[1] < 0 || index + entry[1] >= plannedStops.length;
+        move.setAttribute("aria-label", entry[2]);
+        move.addEventListener("click", function () { movePlannedStop(index, entry[1]); });
+        controls.appendChild(move);
+      });
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", "Remove " + (stop.name || "stop"));
+      remove.addEventListener("click", function () { removePlannedStop(index); });
+      controls.appendChild(remove);
+      row.appendChild(handle);
+      row.appendChild(copy);
+      row.appendChild(controls);
+      row.addEventListener("dragstart", function (event) {
+        draggedIndex = index;
+        row.classList.add("dragging");
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", String(index));
+        }
+      });
+      row.addEventListener("dragover", function (event) { event.preventDefault(); });
+      row.addEventListener("drop", function (event) {
+        event.preventDefault();
+        var from = draggedIndex;
+        if (event.dataTransfer && event.dataTransfer.getData("text/plain") !== "") from = Number(event.dataTransfer.getData("text/plain"));
+        if (Number.isInteger(from) && from >= 0 && from < plannedStops.length && from !== index) {
+          var moved = plannedStops.splice(from, 1)[0];
+          plannedStops.splice(index, 0, moved);
+          savePlannedStopOrder();
+        }
+      });
+      row.addEventListener("dragend", function () { draggedIndex = null; row.classList.remove("dragging"); });
+      list.appendChild(row);
+    });
+  }
+  function openRouteStops() {
+    renderPlannedStops();
+    el("routeStopsSheet").hidden = false;
   }
   function renderSavedShortcuts() {
     var h = el("btnHomeShortcut"), w = el("btnWorkShortcut");
