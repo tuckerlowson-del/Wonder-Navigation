@@ -938,11 +938,55 @@
           else if (item.lat != null && map) map.flyTo({ center: [+item.lng, +item.lat], zoom: 16, duration: 850 });
           sfx("tap");
         };
-        row.appendChild(button); list.appendChild(row);
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "history-remove";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove " + item.label);
+        remove.onclick = function (event) {
+          event.stopPropagation();
+          removeHistoryItem(item);
+        };
+        row.appendChild(button);
+        row.appendChild(remove);
+        list.appendChild(row);
       });
     });
     if (!total) { var empty = document.createElement("p"); empty.className = "history-empty"; empty.textContent = "Your searches, saved places and journeys will appear here."; list.appendChild(empty); }
-    var summary = el("historySummary"); if (summary) summary.textContent = total + " saved items · stored only on this device";
+    var tripCount = tripHistory.length;
+    var tripDistance = tripHistory.reduce(function (sum, trip) { return sum + Math.max(0, Number(trip.distance) || 0); }, 0);
+    var tripDuration = tripHistory.reduce(function (sum, trip) { return sum + Math.max(0, Number(trip.duration) || 0); }, 0);
+    var peakSpeed = tripHistory.reduce(function (max, trip) { return Math.max(max, Number(trip.maxSpeed) || 0); }, 0);
+    var summary = el("historySummary");
+    if (summary) summary.textContent = total + " saved items · " + tripCount + " trips · " + fmtDist(tripDistance) + " planned distance · " + fmtDur(tripDuration) + " estimated time · peak " + Math.round(peakSpeed) + " km/h · stored only on this device";
+  }
+  function removeHistoryItem(item) {
+    if (!item) return;
+    if (item.kind === "saved") {
+      if (item.label === "Home") savedHome = null;
+      if (item.label === "Work") savedWork = null;
+      saveHomeWork();
+    } else if (item.kind === "favourite") {
+      var fi = favs.findIndex(function (x) { return x.at === item.at && x.name === item.name; });
+      if (fi >= 0) favs.splice(fi, 1);
+      saveFavs();
+    } else if (item.kind === "search") {
+      var ri = recents.findIndex(function (x) { return x.at === item.at && x.q === item.label; });
+      if (ri >= 0) recents.splice(ri, 1);
+      saveRecents();
+    } else if (item.kind === "trip") {
+      var ti = tripHistory.findIndex(function (x) { return x.startedAt === item.startedAt && x.endedAt === item.endedAt; });
+      if (ti >= 0) tripHistory.splice(ti, 1);
+      saveTrips();
+    } else if (item.kind === "point") {
+      var pi = locationTimeline.findIndex(function (x) { return x.at === item.at && x.lat === item.lat && x.lng === item.lng; });
+      if (pi >= 0) locationTimeline.splice(pi, 1);
+      saveTimeline();
+    }
+    renderSavedShortcuts();
+    renderHistory();
+    status("Item removed from this device");
+    sfx("ok");
   }
   function openHistory() { renderHistory(); var sheet = el("historySheet"); if (sheet) { sheet.classList.add("show"); sheet.setAttribute("aria-hidden", "false"); sfx("tap"); } }
   function closeHistory() { var sheet = el("historySheet"); if (sheet) { sheet.classList.remove("show"); sheet.setAttribute("aria-hidden", "true"); } }
