@@ -239,8 +239,16 @@
       n.style.cssText = "width:42px;height:42px;display:grid;place-items:center;filter:drop-shadow(0 3px 7px #000b);font-size:30px;line-height:1";
       marker = new maplibregl.Marker({ element: n, rotationAlignment: "map", pitchAlignment: "map" });
     }
-    var glyphs = { arrow: "▲", car: "🚙", compass: "✥", pin: "📍" };
-    marker.getElement().textContent = glyphs[cfg.markerStyle] || glyphs.arrow;
+    var glyphs = {
+      arrow: '<svg viewBox="0 0 64 64"><path d="M32 3 52 54 32 43 12 54 32 3Z" fill="#111820" stroke="#fff0b0" stroke-width="2.5"/><path d="M32 8 45 45 32 37 19 45 32 8Z" fill="#f0bd43" stroke="#fff4c5" stroke-width="1.2"/></svg>',
+      sport: '<svg viewBox="0 0 64 64"><path d="M32 4 43 22 56 48 32 41 8 48 21 22 32 4Z" fill="#f0bd43" stroke="#fff4c5" stroke-width="2.5"/><circle cx="32" cy="30" r="4" fill="#fff"/></svg>',
+      car: '<svg viewBox="0 0 64 64"><path d="M13 39 18 22q2-6 9-6h10q7 0 9 6l5 17v12h-7v-5H20v5h-7V39Z" fill="#f0bd43" stroke="#fff4c5" stroke-width="2.5"/><path d="m21 24 4-4h14l4 4 3 10H18l3-10Z" fill="#14202b" stroke="#fff"/></svg>',
+      compass: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="25" fill="#111820" stroke="#f4c451" stroke-width="3"/><path d="m32 8 9 25-9-5-9 5 9-25Z" fill="#fff0b0"/><path d="m32 56-9-25 9 5 9-5-9 25Z" fill="#d08b25"/></svg>',
+      pin: '<svg viewBox="0 0 64 64"><path d="M32 58S11 36 11 24a21 21 0 1 1 42 0C53 36 32 58 32 58Z" fill="#f0bd43" stroke="#fff4c5" stroke-width="2.5"/><circle cx="32" cy="24" r="7" fill="#17202b"/></svg>'
+    };
+    marker.getElement().innerHTML = glyphs[cfg.markerStyle] || glyphs.arrow;
+    marker.getElement().style.cssText = "width:50px;height:56px;display:grid;place-items:center;filter:drop-shadow(0 5px 9px #000c)";
+    marker.getElement().querySelector("svg").style.cssText = "width:100%;height:100%;overflow:visible";
     marker.setLngLat([lng, lat]).setRotation(heading || 0).addTo(map);
   }
   async function reverse(lng, lat) {
