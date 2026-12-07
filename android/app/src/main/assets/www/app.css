@@ -947,3 +947,95 @@ body.route-active #maneuver { margin-top: 4px; }
 .speed-stats{font-size:.53rem;line-height:1.2;color:#91a2b2;max-width:116px;text-align:center;margin-top:2px}
 #btnAltRoute{min-height:42px;border:1px solid rgba(85,190,230,.35);border-radius:12px;padding:8px 10px;background:rgba(25,91,125,.2);color:#b8ecff;font-size:.72rem;font-weight:800}
 #btnAltRoute[hidden]{display:none!important}
+
+/* Waze-style place discovery layout: search dock at the top, clean cards, map stays visible. */
+.bottom{
+  top:calc(112px + env(safe-area-inset-top));
+  bottom:auto;
+  padding:0 10px;
+  gap:8px;
+  max-height:52dvh;
+  pointer-events:none;
+}
+.bottom>*{pointer-events:auto}
+.bottom .search{
+  order:0;
+  border-radius:999px;
+  min-height:58px;
+  padding:7px 8px 7px 16px;
+  background:#fff;
+  border:0;
+  box-shadow:0 5px 22px rgba(0,0,0,.3);
+  color:#17212b;
+}
+.bottom .search:before{content:"⌕";font-size:1.55rem;line-height:1;color:#52616f;margin-right:2px}
+.bottom .search input{color:#17212b;font-weight:600;font-size:.94rem}
+.bottom .search input::placeholder{color:#77838e}
+.bottom .search .go{
+  border-radius:50%;
+  width:43px;height:43px;
+  background:#24a9df;
+  color:#fff;
+  box-shadow:none;
+}
+.bottom .search .clr{color:#65727e;background:#eef1f3}
+.bottom .cats{
+  order:1;
+  padding:1px 1px 5px;
+  gap:7px;
+}
+.bottom .cats button{
+  background:#fff;
+  color:#25313b;
+  border:0;
+  box-shadow:0 3px 12px rgba(0,0,0,.2);
+  font-size:.77rem;
+  font-weight:750;
+  padding:10px 14px;
+}
+.bottom .cats button.active,.bottom .cats button:active{
+  background:#dff5ff;color:#087cae;
+  outline:2px solid #24a9df;
+}
+.bottom #hits,.bottom #routes{
+  order:2;
+  background:#fff;
+  color:#17212b;
+  border:0;
+  border-radius:18px;
+  box-shadow:0 8px 26px rgba(0,0,0,.28);
+  max-height:34dvh;
+  padding:6px;
+}
+.bottom #hits .row,.bottom #routes .row{
+  background:#fff;
+  color:#17212b;
+  border-bottom:1px solid #e8edf0;
+  border-radius:12px;
+  padding:12px 13px;
+}
+.bottom #hits .row .title{color:#17212b;font-weight:800}
+.bottom #hits small{color:#65727e}
+.bottom #hits .tag{color:#1384b7}
+.bottom #hits .search-progress{background:#f5f8fa}
+.bottom #status{order:3}
+#detail{
+  background:#fff!important;
+  color:#17212b;
+  border-color:#e6ebef;
+  box-shadow:0 -12px 36px rgba(0,0,0,.25);
+}
+#detail h3,#detail .detail-name{color:#17212b}
+#detail .detail-addr,#detail .detail-meta{color:#586875}
+#detail .place-fact,#detail .place-reviews{background:#f4f7f9;border-color:#e5ebef;color:#24313c}
+#detail .place-fact b,#detail .place-reviews b{color:#647381}
+#detail .sheet-grab{background:#cbd4db}
+#detail .detail-type{color:#168bbd}
+#detail .detail-actions .btn:not(#btnGoHere){background:#edf2f5;color:#273744;border-color:#dce4e9}
+@media(max-width:600px){
+  .bottom{top:calc(108px + env(safe-area-inset-top));padding:0 9px;max-height:50dvh}
+  .bottom #hits,.bottom #routes{max-height:32dvh}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .bottom{top:calc(60px + env(safe-area-inset-top));left:10px;right:auto;width:min(390px,48vw);max-height:75vh}
+}

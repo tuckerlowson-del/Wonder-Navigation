@@ -165,14 +165,16 @@ jobs:
 
             Download **Wonder-Navigation.apk** below (direct file, not a zip).
 
-            Changes in this build:
-            - Phase 2: faster nearby place discovery with progressive results and more categories
-            - Waze-inspired place details and navigation HUD, with licensed-source photo lookup
-            - Google Maps link for current public ratings and reviews; no fabricated scores
-            - Universal empty-panel safeguard to prevent blank floating boxes
-            - Dark 3D City style with coloured building extrusions and building-name labels
-            - Faster map startup settings and shorter place-search/photo request timeouts
-            - OpenStreetMap building coverage varies; missing heights or names are not fabricated
+              Changes in this build:
+            - Stage 3 driving and navigation: GPS speed-limit lookup where OpenStreetMap data exists
+            - Configurable speed-excess threshold, spoken warning, optional brief sound and vibration
+            - Average and maximum trip speed, GPS accuracy indicator and saved trip statistics
+            - Alternative route switching, off-route detection and automatic recalculation
+            - Lane hints when routing data provides lane information; turn, junction and roundabout guidance
+            - Waze-inspired top search dock, category chips, place cards and light destination sheet
+            - Nearby search prioritises distance and filters results to 3 km; wider search remains available
+            - Missing speed limits, road names and lane data are labelled unavailable rather than invented
+            - OpenStreetMap place and speed-limit coverage varies by location
 
             1. Uninstall the old app first
             2. Install this APK
