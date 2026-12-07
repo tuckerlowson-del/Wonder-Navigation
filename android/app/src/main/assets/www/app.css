@@ -950,7 +950,7 @@ body.route-active #maneuver { margin-top: 4px; }
 
 /* Waze-style place discovery layout: search dock at the top, clean cards, map stays visible. */
 .bottom{
-  top:calc(112px + env(safe-area-inset-top));
+  top:calc(150px + env(safe-area-inset-top));
   bottom:auto;
   padding:0 10px;
   gap:8px;
@@ -1033,9 +1033,9 @@ body.route-active #maneuver { margin-top: 4px; }
 #detail .detail-type{color:#168bbd}
 #detail .detail-actions .btn:not(#btnGoHere){background:#edf2f5;color:#273744;border-color:#dce4e9}
 @media(max-width:600px){
-  .bottom{top:calc(108px + env(safe-area-inset-top));padding:0 9px;max-height:50dvh}
+  .bottom{top:calc(150px + env(safe-area-inset-top));padding:0 9px;max-height:50dvh}
   .bottom #hits,.bottom #routes{max-height:32dvh}
 }
 @media(orientation:landscape) and (max-height:520px){
-  .bottom{top:calc(60px + env(safe-area-inset-top));left:10px;right:auto;width:min(390px,48vw);max-height:75vh}
+  .bottom{top:calc(96px + env(safe-area-inset-top));left:10px;right:auto;width:min(390px,48vw);max-height:75vh}
 }

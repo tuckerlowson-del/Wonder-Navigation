@@ -908,7 +908,7 @@
         var button = document.createElement("button"); button.type = "button";
         var strong = document.createElement("strong"); strong.textContent = item.label;
         var small = document.createElement("small");
-        small.textContent = item.at ? new Date(item.at).toLocaleString() : (item.distance ? fmtDist(item.distance) + " · " + fmtDur(item.duration || 0) : (item.lat != null ? Number(item.lat).toFixed(5) + ", " + Number(item.lng).toFixed(5) : "Saved on this device"));
+        small.textContent = item.at ? new Date(item.at).toLocaleString() : (item.distance ? fmtDist(item.distance) + " · " + fmtDur(item.duration || 0) + (item.averageSpeed != null ? " · avg " + Math.round(item.averageSpeed) + " km/h · max " + Math.round(item.maxSpeed || 0) + " km/h" : "") : (item.lat != null ? Number(item.lat).toFixed(5) + ", " + Number(item.lng).toFixed(5) : "Saved on this device"));
         button.appendChild(strong); button.appendChild(small);
         button.onclick = function () {
           closeHistory();
@@ -1424,7 +1424,7 @@
   var wn3End = el("btnEnd") && el("btnEnd").onclick;
   if (el("btnEnd") && wn3End) el("btnEnd").onclick = function () {
     var avg = wn3.speedSamples ? wn3.speedTotal / wn3.speedSamples : 0, max = wn3.maxSpeed;
-    wn3End(); wn3.speedSamples = 0; wn3.speedTotal = 0; wn3.maxSpeed = 0; wn3.rerouteCount = 0;
+    wn3End(); if (tripHistory.length) { tripHistory[0].averageSpeed = avg; tripHistory[0].maxSpeed = max; saveTrips(); } wn3.speedSamples = 0; wn3.speedTotal = 0; wn3.maxSpeed = 0; wn3.rerouteCount = 0;
     var node = el("speedStats"); if (node) node.textContent = "Trip ended · Avg " + Math.round(avg) + " · Max " + Math.round(max) + " km/h";
     var alt = el("btnAltRoute"); if (alt) alt.hidden = true;
   };
