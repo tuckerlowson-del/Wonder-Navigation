@@ -24,16 +24,24 @@
   const S = readStored("wn_settings", {});
   const favs = readStored("wn_favs", []);
   const recents = readStored("wn_recents", []);
+  const tripHistory = readStored("wn_trip_history", []);
+  const locationTimeline = readStored("wn_location_timeline", []);
+  let savedHome = readStored("wn_home", null);
+  let savedWork = readStored("wn_work", null);
   const cfg = {
-    mapStyle: S.mapStyle || "dark", routeColor: S.routeColor || "#f0c35c",
+    mapStyle: S.mapStyle || "bright", routeColor: S.routeColor || "#f0c35c",
     accentColor: S.accentColor || "#e8b84a", units: S.units || "km",
     voiceOn: S.voiceOn !== false, soundsOn: S.soundsOn !== false,
-    voiceRate: S.voiceRate || 1, voiceURI: S.voiceURI || "",
+    voiceRate: S.voiceRate || 1, voiceURI: S.voiceURI || "", markerStyle: S.markerStyle || "arrow",
+    locationHistoryOn: S.locationHistoryOn !== false,
     pitch: S.pitch != null ? S.pitch : 58, autoNight: S.autoNight !== false, tut: S.tut !== false
   };
   const save = () => { try { localStorage.setItem("wn_settings", JSON.stringify(cfg)); } catch (e) { console.warn("[Wonder Navigation] Settings could not be saved", e); } };
   const saveFavs = () => { try { localStorage.setItem("wn_favs", JSON.stringify(favs)); } catch (e) { console.warn("[Wonder Navigation] Favourites could not be saved", e); } };
-  const saveRecents = () => { try { localStorage.setItem("wn_recents", JSON.stringify(recents.slice(0, 20))); } catch (e) { console.warn("[Wonder Navigation] Recent searches could not be saved", e); } };
+  const saveRecents = () => { try { localStorage.setItem("wn_recents", JSON.stringify(recents.slice(0, 30))); } catch (e) {} };
+  const saveTrips = () => { try { localStorage.setItem("wn_trip_history", JSON.stringify(tripHistory.slice(0, 50))); } catch (e) {} };
+  const saveTimeline = () => { try { localStorage.setItem("wn_location_timeline", JSON.stringify(locationTimeline.slice(-500))); } catch (e) {} };
+  const saveHomeWork = () => { try { localStorage.setItem("wn_home", JSON.stringify(savedHome)); localStorage.setItem("wn_work", JSON.stringify(savedWork)); } catch (e) {} };
   const el = (id) => document.getElementById(id);
   function bind(id, event, fn) { var n = el(id); if (n) n[event] = fn; }
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
@@ -185,11 +193,12 @@
     return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min";
   }
   function speak(text) {
-    if (!cfg.voiceOn || !window.speechSynthesis || !text || text === lastSpoken) return;
+    if (!cfg.voiceOn || !text || text === lastSpoken) return;
     lastSpoken = text;
     try {
-      var u = new SpeechSynthesisUtterance(text);
-      u.rate = cfg.voiceRate;
+      if (window.WonderNative && window.WonderNative.speak) { window.WonderNative.speak(text, cfg.voiceURI || "", cfg.voiceRate); return; }
+      if (!window.speechSynthesis) return;
+      var u = new SpeechSynthesisUtterance(text); u.rate = cfg.voiceRate;
       var voices = speechSynthesis.getVoices();
       var v = voices.find(function (x) { return x.voiceURI === cfg.voiceURI; }) || pickFemaleVoice() || voices[0];
       if (v) u.voice = v;
@@ -197,30 +206,36 @@
     } catch (e) {}
   }
   function fillVoices() {
-    var sel = el("voiceSel"); if (!sel || !window.speechSynthesis) return;
+    var sel = el("voiceSel"); if (!sel) return;
     try {
-      var voices = speechSynthesis.getVoices(), keep = sel.value || cfg.voiceURI;
-      sel.innerHTML = '<option value="">System default</option>';
-      voices.forEach(function (v) {
-        var o = document.createElement("option");
-        o.value = v.voiceURI; o.textContent = v.name + " (" + v.lang + ")";
-        if (v.voiceURI === keep) o.selected = true;
-        sel.appendChild(o);
-      });
-    } catch (e) {}
+      var keep = sel.value || cfg.voiceURI;
+      if (window.WonderNative && window.WonderNative.getTtsVoices) {
+        var list = JSON.parse(window.WonderNative.getTtsVoices() || "[]");
+        var female = list.filter(function (v) { return v.female; });
+        var ordered = female.concat(list.filter(function (v) { return !v.female; }));
+        sel.replaceChildren();
+        if (!ordered.length) { sel.add(new Option("No English voice installed", "")); return; }
+        ordered.forEach(function (v) { var o = new Option(v.name + " (" + v.locale + ")" + (v.female ? " · Female" : ""), v.name); if (v.name === keep) o.selected = true; sel.add(o); });
+        if (!keep && female.length) { sel.value = female[0].name; cfg.voiceURI = female[0].name; save(); }
+        return;
+      }
+      if (!window.speechSynthesis) return;
+      var voices = speechSynthesis.getVoices(); sel.innerHTML = '<option value="">System default</option>';
+      voices.forEach(function (v) { var o = new Option(v.name + " (" + v.lang + ")", v.voiceURI); if (v.voiceURI === keep) o.selected = true; sel.add(o); });
+    } catch (e) { console.warn("Voice list unavailable", e); }
   }
-  if (window.speechSynthesis) {
-    try { speechSynthesis.onvoiceschanged = fillVoices; } catch (e) {}
-    setTimeout(fillVoices, 400);
-  }
+  if (window.speechSynthesis) { try { speechSynthesis.onvoiceschanged = fillVoices; } catch (e) {} }
+  setTimeout(fillVoices, 700);
   function setPuck(lng, lat, heading) {
     if (!map) return;
     if (!marker) {
       var n = document.createElement("div");
-      n.style.cssText = "width:36px;height:36px;display:grid;place-items:center;filter:drop-shadow(0 2px 6px #000a)";
-      n.innerHTML = '<div style="width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:18px solid #f4f1ea"></div>';
+      n.className = "wn-location-marker";
+      n.style.cssText = "width:42px;height:42px;display:grid;place-items:center;filter:drop-shadow(0 3px 7px #000b);font-size:30px;line-height:1";
       marker = new maplibregl.Marker({ element: n, rotationAlignment: "map", pitchAlignment: "map" });
     }
+    var glyphs = { arrow: "▲", car: "🚙", compass: "✥", pin: "📍" };
+    marker.getElement().textContent = glyphs[cfg.markerStyle] || glyphs.arrow;
     marker.setLngLat([lng, lat]).setRotation(heading || 0).addTo(map);
   }
   async function reverse(lng, lat) {
@@ -269,6 +284,11 @@
       // Android's GPS course/heading is unreliable at walking speed and while stationary.
       heading = speed > 2.5 && Number.isFinite(heading) && heading >= 0 ? heading : (previous ? previous.heading : null);
       fix = { lng: lng, lat: lat, acc: accuracy, heading: heading, speed: speed, at: Date.now() };
+    }
+    if (cfg.locationHistoryOn && (!previous || (!stationaryNoise && moved >= 100 && Date.now() - (locationTimeline.length ? locationTimeline[locationTimeline.length - 1].at : 0) > 30000))) {
+      locationTimeline.push({ lat: lat, lng: lng, at: Date.now() });
+      if (locationTimeline.length > 500) locationTimeline.splice(0, locationTimeline.length - 500);
+      saveTimeline();
     }
     setPuck(lng, lat, heading);
     var sp = speed > 1.3 ? Math.round(speed * (cfg.units === "mi" ? 2.23694 : 3.6)) : 0;
@@ -326,62 +346,87 @@
   function escapeHtml(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\u0027/g, "&#39;");
   }
+  function photonPlace(feature) {
+    var p = feature.properties || {}, c = feature.geometry && feature.geometry.coordinates;
+    if (!c || c.length < 2) return null;
+    var name = p.name || p.street || p.osm_value || "Place";
+    var street = [p.housenumber, p.street].filter(Boolean).join(" ");
+    var address = { country_code: (p.countrycode || "").toLowerCase(), country: p.country || "", city: p.city || p.town || p.village || p.district || "", suburb: p.district || p.suburb || "", state: p.state || "" };
+    var display = [name, street && street !== name ? street : "", address.suburb, address.city, address.state, address.country].filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(", ");
+    return { lat: String(c[1]), lon: String(c[0]), name: name, display_name: display, type: p.osm_value || p.type || "place", class: p.osm_key || "place", address: address, extratags: {}, namedetails: { name: name }, _photon: true };
+  }
+  function coordinatePlace(raw) {
+    var m = raw.match(/^\\s*(-?\\d{1,2}(?:\\.\\d+)?)\\s*[, ]\\s*(-?\\d{1,3}(?:\\.\\d+)?)\\s*$/);
+    if (!m) return null;
+    var lat = Number(m[1]), lng = Number(m[2]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+    return { lat: String(lat), lon: String(lng), name: "Pinned coordinates", display_name: lat.toFixed(6) + ", " + lng.toFixed(6), type: "coordinates", class: "coordinate", address: { country: "" }, extratags: {}, namedetails: { name: "Pinned coordinates" } };
+  }
+  function relevanceDistance(item, raw) {
+    var d = fix ? metersBetween(fix.lng, fix.lat, +item.lon, +item.lat) : 0;
+    var tokens = raw.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    var name = getPlaceName(item).toLowerCase();
+    var overlap = tokens.filter(function (t) { return name.indexOf(t) >= 0; }).length;
+    var relevance = tokens.length ? overlap / tokens.length : 0;
+    return d + (1 - relevance) * 2200;
+  }
   async function search(q) {
     if (!q || !q.trim()) return;
-    var requestId = ++searchRequestId;
-    status("Searching…"); el("hits").classList.add("show"); el("hits").innerHTML = "";
-    el("routes").classList.remove("show"); el("detail").classList.remove("show");
-    sfx("search");
+    var requestId = ++searchRequestId, raw = q.trim();
+    var coord = coordinatePlace(raw);
+    if (coord) { openDetail(coord); if (map) map.flyTo({ center: [+coord.lon, +coord.lat], zoom: 16, duration: 850 }); sfx("tap"); return; }
+    var homeQuery = /^(home|my home)$/i.test(raw), workQuery = /^(work|my work)$/i.test(raw);
+    if ((homeQuery || workQuery) && (homeQuery ? savedHome : savedWork)) {
+      var saved = homeQuery ? savedHome : savedWork;
+      routeTo({ lng: +saved.lng, lat: +saved.lat, name: saved.name || (homeQuery ? "Home" : "Work") });
+      return;
+    }
+    status("Searching nearby places…"); el("hits").classList.add("show"); el("hits").innerHTML = "";
+    el("routes").classList.remove("show"); el("detail").classList.remove("show"); sfx("search");
     try {
-      var raw = q.trim();
-      var queryText = categoryQuery(raw);
-      var cc = userCountry || "za";
-      var viewbox = "";
-      if (fix) {
-        var d = 0.55;
-        viewbox = "&viewbox=" + (fix.lng - d) + "," + (fix.lat + d) + "," + (fix.lng + d) + "," + (fix.lat - d) + "&bounded=1";
-      }
-      var url = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) +
-        "&limit=15&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
-      var r = await fetch(url, { headers: { Accept: "application/json" } });
-      if (requestId !== searchRequestId) return;
-      if (!r.ok) throw new Error("search failed");
-      var list = await r.json();
-      if (!list.length) {
-        url = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) +
-          "&limit=15&addressdetails=1&extratags=1&namedetails=1" + viewbox;
-        r = await fetch(url, { headers: { Accept: "application/json" } });
+      var queryText = categoryQuery(raw), cc = userCountry || "za", list = [];
+      var photonUrl = "https://photon.komoot.io/api/?q=" + encodeURIComponent(queryText) + "&limit=30&lang=en" +
+        (fix ? "&lat=" + fix.lat + "&lon=" + fix.lng : "");
+      try {
+        var pr = await fetch(photonUrl, { headers: { Accept: "application/json" } });
         if (requestId !== searchRequestId) return;
-        if (r.ok) list = await r.json();
+        if (pr.ok) {
+          var pj = await pr.json();
+          list = (pj.features || []).map(photonPlace).filter(Boolean);
+          if (cc) list = list.filter(function (x) { return !x.address.country_code || x.address.country_code === cc; });
+        }
+      } catch (photonError) { console.warn("Nearby place search fallback:", photonError); }
+      if (list.length < 3) {
+        var viewbox = "";
+        if (fix) { var d = 0.3; viewbox = "&viewbox=" + (fix.lng-d) + "," + (fix.lat+d) + "," + (fix.lng+d) + "," + (fix.lat-d); }
+        var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) +
+          "&limit=25&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
+        var nr = await fetch(nomUrl, { headers: { Accept: "application/json" } });
+        if (requestId !== searchRequestId) return;
+        if (nr.ok) {
+          var nomList = await nr.json();
+          nomList.forEach(function (item) {
+            var key = (+item.lat).toFixed(5) + ":" + (+item.lon).toFixed(5);
+            if (!list.some(function (x) { return (+x.lat).toFixed(5) + ":" + (+x.lon).toFixed(5) === key; })) list.push(item);
+          });
+        }
       }
       if (requestId !== searchRequestId) return;
-      if (!list.length) { el("hits").innerHTML = '<div class="row"><small>No results in your area.</small></div>'; status(""); sfx("error"); return; }
-      list.sort(function (a, b) {
-        var ac = ((a.address && a.address.country_code) || "").toLowerCase() === cc ? 0 : 1;
-        var bc = ((b.address && b.address.country_code) || "").toLowerCase() === cc ? 0 : 1;
-        if (ac !== bc) return ac - bc;
-        if (!fix) return 0;
-        return metersBetween(fix.lng, fix.lat, +a.lon, +a.lat) - metersBetween(fix.lng, fix.lat, +b.lon, +b.lat);
-      });
+      if (!list.length) { el("hits").innerHTML = '<div class="row"><small>No matching places found nearby. Try a shorter name.</small></div>'; status(""); sfx("error"); return; }
+      list.sort(function (a, b) { return relevanceDistance(a, raw) - relevanceDistance(b, raw); });
       recents.unshift({ q: raw, at: Date.now() }); saveRecents();
-      el("hits").innerHTML = list.map(function (item, i) {
-        var name = getPlaceName(item);
-        var country = (item.address && item.address.country) || "";
+      el("hits").innerHTML = list.slice(0, 25).map(function (item, i) {
+        var name = getPlaceName(item), country = (item.address && item.address.country) || "";
         var tag = amenityLabel(item);
-        if (tag && name && tag.toLowerCase() === name.toLowerCase()) tag = (item.address && (item.address.suburb || item.address.city || item.address.town)) || "South Africa";
         var distanceLabel = fix ? " · " + fmtDist(metersBetween(fix.lng, fix.lat, +item.lon, +item.lat)) : "";
         return '<button type="button" class="row" data-i="' + i + '"><div class="title">' + escapeHtml(name) + '</div><small>' + escapeHtml(item.display_name) + '</small><span class="tag">' + escapeHtml(tag) + (country ? " · " + escapeHtml(country) : "") + escapeHtml(distanceLabel) + "</span></button>";
       }).join("");
-      el("hits").querySelectorAll(".row").forEach(function (btn) {
-        btn.onclick = function () { openDetail(list[+btn.dataset.i]); sfx("tap"); };
-      });
-      status(list.length + " places · " + cc.toUpperCase());
-      sfx("ok");
+      el("hits").querySelectorAll(".row").forEach(function (btn) { btn.onclick = function () { openDetail(list[+btn.dataset.i]); sfx("tap"); }; });
+      status(list.length + " nearby matches · sorted by distance"); sfx("ok");
     } catch (e) {
       if (requestId !== searchRequestId) return;
       status("Search unavailable — check connection");
-      el("hits").innerHTML = '<div class="row"><small>Network error.</small></div>';
-      sfx("error");
+      el("hits").innerHTML = '<div class="row"><small>Network error. Try again.</small></div>'; sfx("error");
     }
   }
   async function loadPlaceImage(item, token) {
@@ -460,7 +505,7 @@
       await waitForMapStyle();
       var alts = j.routes.slice().sort(function(a,b){ return a.duration - b.duration; });
       var route = alts[0];
-      session = { dest: dest, route: route, coords: route.geometry.coordinates, steps: route.legs[0].steps, distance: route.distance, duration: route.duration, startedAt: Date.now(), altIndex: 0, alts: alts, pendingReveal: true, currentStep: 0, _spoken: {} };
+      session = { dest: dest, route: route, coords: route.geometry.coordinates, steps: route.legs[0].steps, distance: route.distance, duration: route.duration, startedAt: Date.now(), altIndex: 0, alts: alts, pendingReveal: true, currentStep: 0, _spoken: {}, breadcrumbs: [] };
       window.__wnSession = session;
       document.body.classList.add("route-active");
       el("routebar").classList.add("show"); el("journey").classList.add("show"); el("maneuver").classList.add("show");
@@ -468,7 +513,9 @@
       el("routeSum").textContent = "Preparing navigation…";
       el("jLeft").textContent = "Get ready"; el("jEta").textContent = "Starting soon";
       el("maneuverText").textContent = "Fasten your seatbelts";
-      status("Fasten your seatbelts…");
+      status("Navigation started");
+      sfx("navstart");
+      speak("Starting navigation. Let's go.");
       follow = true; el("btnFollow").classList.add("on");
       drawRoute(session.coords);
       map.fitBounds(new maplibregl.LngLatBounds().extend([fix.lng, fix.lat]).extend([dest.lng, dest.lat]), {
@@ -726,6 +773,7 @@
   bind("btnSettings", "onclick", function () { el("settings").classList.add("show"); sfx("settings"); });
   function syncSettingsUI() {
     el("mapStyle").value = cfg.mapStyle;
+    if (el("markerStyle")) el("markerStyle").value = cfg.markerStyle;
     el("routeColor").value = cfg.routeColor;
     el("accentColor").value = cfg.accentColor;
     el("units").value = cfg.units;
@@ -735,6 +783,7 @@
     el("soundsOn").checked = cfg.soundsOn;
     el("voiceRate").value = String(cfg.voiceRate);
     el("autoNight").checked = cfg.autoNight;
+    if (el("locationHistoryOn")) el("locationHistoryOn").checked = cfg.locationHistoryOn;
     el("tutorialAgain").checked = cfg.tut;
   }
   syncSettingsUI();
@@ -750,6 +799,8 @@
     var nextStyle = el("mapStyle").value;
     var styleChanged = nextStyle !== cfg.mapStyle;
     cfg.mapStyle = nextStyle;
+    cfg.markerStyle = el("markerStyle") ? el("markerStyle").value : cfg.markerStyle;
+    cfg.locationHistoryOn = el("locationHistoryOn") ? el("locationHistoryOn").checked : cfg.locationHistoryOn;
     cfg.routeColor = el("routeColor").value;
     cfg.accentColor = el("accentColor").value;
     cfg.units = el("units").value;
@@ -772,6 +823,7 @@
       if (map.getLayer("route-glow")) map.setPaintProperty("route-glow", "line-color", cfg.routeColor);
     }
     save();
+    if (fix) setPuck(fix.lng, fix.lat, fix.heading);
     el("settings").classList.remove("show");
   });
   bind("btnLocate", "onclick", function () { if (fix && map) map.flyTo({ center: [fix.lng, fix.lat], zoom: 16, duration: 800 }); else status("Waiting for GPS location permission…"); });
@@ -780,11 +832,13 @@
   bind("btn3d", "onclick", function () { use3d = !use3d; el("btn3d").classList.toggle("on", use3d); if (map) map.easeTo({ pitch: use3d ? cfg.pitch : 0, duration: 600 }); });
   bind("btnVoice", "onclick", function () { cfg.voiceOn = !cfg.voiceOn; save(); sfx("ok"); speak(cfg.voiceOn ? "Voice on" : "Voice off"); });
   bind("btnEnd", "onclick", function () {
+    if (session) { tripHistory.unshift({ name: session.dest && session.dest.name || "Destination", lat: session.dest && session.dest.lat, lng: session.dest && session.dest.lng, startedAt: session.startedAt, endedAt: Date.now(), distance: session.distance, duration: session.duration }); saveTrips(); }
     session = null; window.__wnSession = null;
     document.body.classList.remove("route-active");
     el("routebar").classList.remove("show"); el("journey").classList.remove("show"); el("maneuver").classList.remove("show");
     try { if (map.getLayer("route-line")) map.removeLayer("route-line"); if (map.getLayer("route-glow")) map.removeLayer("route-glow"); if (map.getSource("route")) map.removeSource("route"); } catch (e) {}
-    sfx("ok");
+    sfx("arrive");
+    speak("Navigation ended");
   });
   bind("btnTimeline", "onclick", openTimeline);
   bind("btnCloseTimeline", "onclick", closeTimeline);
