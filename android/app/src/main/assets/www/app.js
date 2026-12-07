@@ -585,7 +585,7 @@
       attributionControl: true
     });
     window.__wnMap = map;
-    try { map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right"); } catch (e) {}
+    // The app has its own HUD controls; omit MapLibre's extra floating control panel.
     map.on("load", function () {
       hideMapLoading();
       status("");
