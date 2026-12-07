@@ -4,7 +4,6 @@
   // All map styles are registered once by wn-map-provider.js.
   const STYLES = window.__NOVANAV_MAP_STYLES || {};
   const DARK_STYLE = STYLES.dark || "https://tiles.openfreemap.org/styles/fiord";
-  const FALLBACK = [DARK_STYLE];
   function readStored(key, fallback) {
     try {
       var value = JSON.parse(localStorage.getItem(key) || "null");
@@ -42,7 +41,7 @@
   const el = (id) => document.getElementById(id);
   function bind(id, event, fn) { var n = el(id); if (n) n[event] = fn; }
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
-  let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", animId = 0, currentDetail = null, audioCtx = null, lastSfxAt = 0;
+  let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", currentDetail = null, audioCtx = null, lastSfxAt = 0;
   let userCountry = "za";
   let detailImageToken = 0;
   let searchRequestId = 0;
@@ -284,7 +283,7 @@
       Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
     return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
-  function onFix(lng, lat, acc, heading, speed) {
+  let onFix = function (lng, lat, acc, heading, speed) {
     var accuracy = Number.isFinite(acc) ? acc : 999;
     var measuredSpeed = Number.isFinite(speed) && speed >= 0 ? speed : 0;
     if (accuracy > 60) return;
@@ -326,7 +325,7 @@
       window._lastGuideAt = nowt;
       updateGuide(lng, lat);
     }
-  }
+  };
   function amenityLabel(item) {
     var tags = item.extratags || {};
     if (tags.brand) return tags.brand;
@@ -648,7 +647,6 @@
     el("detailName").textContent = name;
     el("detailAddr").textContent = item.display_name;
     var tags = item.extratags || {};
-    var vehicleLabel = cfg.markerStyle === "car" ? "3D Car marker" : cfg.markerStyle === "sport" ? "Sport Arrow" : "Wonder Arrow";
     var facts = [
       tags.opening_hours ? ["Hours", tags.opening_hours] : null,
       tags.phone || tags["contact:phone"] ? ["Phone", tags.phone || tags["contact:phone"]] : null,
@@ -742,7 +740,7 @@
     else el("updateStatus").textContent = "Downloading " + availableUpdate.tag + " in the background. Android will notify you when it finishes.";
   });
   bind("btnInstallUpdate", "onclick", function () { if (window.WonderNative && window.WonderNative.installDownloadedUpdate) { el("updateStatus").textContent = "Opening Android installer…"; window.WonderNative.installDownloadedUpdate(); } });
-  async function routeTo(dest) {
+  let routeTo = async function (dest) {
     if (!fix) { status("Need GPS fix first"); sfx("error"); return; }
     if (!map) return;
     status("Finding best routes…");
@@ -782,7 +780,7 @@
         status("");
       }, 1400);
     } catch (e) { status("Routing failed — try again."); sfx("error"); }
-  }
+  };
   function waitForMapStyle() {
     if (!map) return Promise.reject(new Error("Map is unavailable"));
     if (map.isStyleLoaded()) return Promise.resolve();
@@ -845,7 +843,6 @@
       var road = step.name || "";
       var title;
       if (type === "depart") title = "Start your journey";
-      else if (type === "arrive") title = "Arrive at your destination";
       else if (type === "roundabout" || type === "rotary" || type === "exit roundabout") title = modifier ? "At the roundabout, " + modifier : "Continue through the roundabout";
       else if (type === "merge") title = modifier ? "Merge " + modifier : "Merge";
       else if (type === "on ramp") title = "Take the entrance ramp";
@@ -1044,7 +1041,7 @@
   window.onNativeUpdateFailed = function () { if (el("updateStatus")) el("updateStatus").textContent = "Download or install could not start. Please try again."; if (el("btnDownloadUpdate")) el("btnDownloadUpdate").disabled = false; sfx("error"); };
   window.onNativeUpdateIncompatible = function () { if (el("updateStatus")) el("updateStatus").textContent = "Android blocked this update because it was signed with a different app key. The project needs one stable signing key before in-place updates can work. Your current app has not been changed."; if (el("btnDownloadUpdate")) el("btnDownloadUpdate").disabled = false; sfx("error"); };
   window.openUpdateSheet = function () { showUpdateSheet(); checkForUpdates(true); };
-  function updateGuide(lng, lat) {
+  let updateGuide = function (lng, lat) {
     if (!session || !session.steps || session.pendingReveal) return;
     var steps = session.steps;
     var startAt = Math.max(0, session.currentStep || 0);
@@ -1118,7 +1115,7 @@
         break;
       }
     }
-  }
+  };
   function applyMapVisuals() {
     if (!map || !map.isStyleLoaded()) return;
     try {
