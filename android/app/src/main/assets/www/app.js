@@ -1579,8 +1579,13 @@
       var d = metersBetween(lng, lat, m.location[0], m.location[1]);
       if (d < bestD) { bestD = d; best = i; }
     }
+    var candidate = steps[best];
+    var candidateType = candidate && candidate.maneuver && candidate.maneuver.type || "";
+    var candidateIsStopArrival = (candidateType === "arrive" || candidateType === "notification") &&
+      session.stops && candidate._legIndex < session.stops.length;
     var idx = best;
-    if (bestD < 35 && best + 1 < steps.length) idx = best + 1;
+    if (bestD < 35 && best + 1 < steps.length &&
+        (!candidateIsStopArrival || session._spoken && session._spoken[best + ":" + candidateType + ":"])) idx = best + 1;
     session.currentStep = idx;
     updateTimelineProgress();
     var step = steps[idx];
@@ -1591,7 +1596,12 @@
     var modifier = (step.maneuver && step.maneuver.modifier) || "";
     var road = step.name || "";
     var base = "";
-    if (type === "arrive" || type === "notification") base = "You have arrived";
+    var isIntermediateArrival = (type === "arrive" || type === "notification") &&
+      session.stops && step._legIndex < session.stops.length;
+    if (isIntermediateArrival) {
+      var reachedStop = session.stops[step._legIndex];
+      base = "You have reached " + (reachedStop && reachedStop.name || "your stop") + ". Continue to the next stop.";
+    } else if (type === "arrive" || type === "notification") base = "You have arrived at your destination";
     else if (type === "depart") base = "Head " + (modifier || "forward") + (road ? " on " + road : "");
     else if (type === "turn" || type === "end of road" || type === "fork" || type === "off ramp" || type === "on ramp" || type === "roundabout" || type === "rotary" || type === "exit roundabout" || type === "merge") {
       var dir = modifier || type;
@@ -1622,7 +1632,7 @@
       if (cfg.units === "mi") return Math.max(50, Math.round(m / 160.934) * 0.1).toFixed(1) + " miles";
       return Math.max(20, Math.round(m / 25) * 25) + " metres";
     }
-    var isArrival = type === "arrive" || type === "notification";
+    var isArrival = (type === "arrive" || type === "notification") && !isIntermediateArrival;
     var bands = isArrival
       ? [{ max: 35, code: "arrive", phrase: "You have reached your destination" }]
       : [
