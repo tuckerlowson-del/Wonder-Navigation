@@ -30,7 +30,9 @@
     buildings3d: S.buildings3d !== false, buildingLabels: S.buildingLabels !== false,
     speedWarningOn: S.speedWarningOn !== false, speedWarningSound: S.speedWarningSound !== false,
     speedWarningVibration: S.speedWarningVibration !== false, speedWarningThreshold: Number(S.speedWarningThreshold) || 6,
-    vehicleProfile: S.vehicleProfile || "car"
+    vehicleProfile: S.vehicleProfile || "car",
+    fuelConsumption: Number(S.fuelConsumption) || 8,
+    fuelPriceZar: Number(S.fuelPriceZar) || 24.5
   };
   const save = () => { try { localStorage.setItem("wn_settings", JSON.stringify(cfg)); } catch (e) { console.warn("[Wonder Navigation] Settings could not be saved", e); } };
   const saveFavs = () => { try { localStorage.setItem("wn_favs", JSON.stringify(favs)); } catch (e) { console.warn("[Wonder Navigation] Favourites could not be saved", e); } };
@@ -1266,6 +1268,8 @@
     if (el("locationHistoryOn")) el("locationHistoryOn").checked = cfg.locationHistoryOn;
     if (el("buildings3d")) el("buildings3d").checked = cfg.buildings3d;
     if (el("buildingLabels")) el("buildingLabels").checked = cfg.buildingLabels;
+    if (el("fuelConsumption")) el("fuelConsumption").value = String(cfg.fuelConsumption);
+    if (el("fuelPriceZar")) el("fuelPriceZar").value = String(cfg.fuelPriceZar);
     el("tutorialAgain").checked = cfg.tut;
     if (el("aboutBuild")) el("aboutBuild").textContent = (document.querySelector(".build-tag") || {}).textContent || "DEV BUILD";
     if (el("aboutVersion")) {
@@ -1301,6 +1305,8 @@
     cfg.soundsOn = el("soundsOn").checked;
     cfg.voiceRate = +el("voiceRate").value;
     cfg.voiceURI = el("voiceSel").value;
+    cfg.fuelConsumption = Math.max(3, Math.min(30, Number(el("fuelConsumption").value) || 8));
+    cfg.fuelPriceZar = Math.max(1, Math.min(80, Number(el("fuelPriceZar").value) || 24.5));
     cfg.autoNight = el("autoNight").checked;
     cfg.tut = el("tutorialAgain").checked;
     applyAccent();
@@ -1519,4 +1525,10 @@
   bind("wn4Official","onclick",function(){window.open("https://www.i-traffic.co.za/region/Gauteng","_blank","noopener");});
   wn4Device();
 
+  // Small public bridge for optional feature modules loaded after the core app.
+  window.__NOVANAV_CFG = cfg;
+  window.__NOVANAV_SAVE_SETTINGS = save;
+  window.__NOVANAV_REFRESH_FUEL = function () {
+    if (window.__NOVANAV_FUEL_REFRESH) window.__NOVANAV_FUEL_REFRESH();
+  };
 })();
