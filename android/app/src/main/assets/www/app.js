@@ -1957,6 +1957,7 @@
   // Small public bridge for optional feature modules loaded after the core app.
   window.__NOVANAV_CFG = cfg;
   window.__NOVANAV_SAVE_SETTINGS = save;
+  window.__NOVANAV_SPEAK = speak;
   window.__NOVANAV_REFRESH_FUEL = function () {
     if (window.__NOVANAV_FUEL_REFRESH) window.__NOVANAV_FUEL_REFRESH();
   };
