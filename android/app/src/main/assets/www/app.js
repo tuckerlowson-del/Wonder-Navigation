@@ -1160,7 +1160,7 @@
       window.__NOVANAV_ROUTE_STATUS = "ready";
       window.__NOVANAV_LAST_ROUTE_ERROR = "";
       status("Navigation started");
-      // The navigation sequence owns the single start chime and spoken introduction.
+      sfx("navstart"); // Built-in tone respects the user's sound setting.
       follow = true; el("btnFollow").classList.add("on");
       drawRoute(session.coords);
       var bounds = new maplibregl.LngLatBounds();
