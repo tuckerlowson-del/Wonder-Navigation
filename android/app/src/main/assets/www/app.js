@@ -1156,8 +1156,7 @@
       window.__NOVANAV_ROUTE_STATUS = "ready";
       window.__NOVANAV_LAST_ROUTE_ERROR = "";
       status("Navigation started");
-      sfx("navstart");
-      speak(stops.length ? "Starting your route with " + stops.length + " stops." : "Starting navigation.");
+      // The navigation sequence owns the single start chime and spoken introduction.
       follow = true; el("btnFollow").classList.add("on");
       drawRoute(session.coords);
       var bounds = new maplibregl.LngLatBounds();
