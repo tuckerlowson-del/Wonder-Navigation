@@ -404,6 +404,96 @@
     var address = { country_code: (p.countrycode || "").toLowerCase(), country: p.country || "", city: p.city || p.town || p.village || p.district || "", suburb: p.district || p.suburb || "", state: p.state || "" };
     var display = [name, street && street !== name ? street : "", address.suburb, address.city, address.state, address.country].filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(", ");
     return { lat: String(c[1]), lon: String(c[0]), name: name, display_name: display, type: p.osm_value || p.type || "place", class: p.osm_key || "place", address: address, extratags: {}, namedetails: { name: name }, _photon: true };
+  } 
+  var suggestionController = null, suggestionTimer = null, suggestionRequestId = 0;
+  var suggestionCache = new Map();
+  function hideSuggestions() {
+    var panel = el("searchSuggestions"), input = el("q");
+    if (panel) { panel.hidden = true; panel.replaceChildren(); }
+    if (input) input.setAttribute("aria-expanded", "false");
+  }
+  function renderSuggestions(items, query) {
+    var panel = el("searchSuggestions"), input = el("q");
+    if (!panel || !input) return;
+    panel.replaceChildren();
+    var seen = new Set();
+    (items || []).slice(0, 6).forEach(function (item, index) {
+      var key = item.query ? "q:" + item.query.toLowerCase() : "p:" + item.lat + ":" + item.lon;
+      if (seen.has(key)) return;
+      seen.add(key);
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "search-suggestion";
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", "false");
+      var title = document.createElement("strong");
+      title.textContent = item.query || getPlaceName(item);
+      var detail = document.createElement("small");
+      detail.textContent = item.query ? "Recent search" : (item.display_name || amenityLabel(item));
+      button.appendChild(title);
+      button.appendChild(detail);
+      button.addEventListener("pointerdown", function (event) { event.preventDefault(); });
+      button.addEventListener("click", function () {
+        if (item.query) {
+          input.value = item.query;
+          hideSuggestions();
+          search(item.query);
+        } else {
+          input.value = getPlaceName(item);
+          hideSuggestions();
+          recents.unshift({ q: input.value, at: Date.now() });
+          recents.splice(50);
+          saveRecents();
+          openDetail(item);
+          sfx("tap");
+        }
+      });
+      panel.appendChild(button);
+    });
+    if (!panel.childElementCount) { hideSuggestions(); return; }
+    panel.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    var hits = el("hits");
+    if (hits) hits.classList.remove("show");
+  }
+  function scheduleSuggestions(value) {
+    if (suggestionTimer) clearTimeout(suggestionTimer);
+    if (suggestionController) suggestionController.abort();
+    var requestId = ++suggestionRequestId;
+    var query = String(value || "").trim();
+    var recentMatches = recents.filter(function (item) {
+      return item && item.q && (!query || item.q.toLowerCase().includes(query.toLowerCase()));
+    }).slice(0, 3).map(function (item) { return { query: item.q }; });
+    if (query.length < 2) {
+      renderSuggestions(recentMatches, query);
+      return;
+    }
+    var cached = suggestionCache.get(query.toLowerCase());
+    if (cached && cached.expiresAt > Date.now()) {
+      renderSuggestions(cached.items.concat(recentMatches), query);
+      return;
+    }
+    suggestionTimer = setTimeout(async function () {
+      suggestionController = new AbortController();
+      try {
+        var url = "https://photon.komoot.io/api/?q=" + encodeURIComponent(query) + "&limit=8&lang=en" +
+          (fix ? "&lat=" + fix.lat + "&lon=" + fix.lng : "");
+        var timeout = AbortSignal.timeout(5000);
+        var signal = typeof AbortSignal.any === "function"
+          ? AbortSignal.any([suggestionController.signal, timeout])
+          : suggestionController.signal;
+        var response = await fetch(url, { headers: { Accept: "application/json" }, signal: signal });
+        if (!response.ok) throw new Error("Autocomplete HTTP " + response.status);
+        var data = await response.json();
+        if (requestId !== suggestionRequestId) return;
+        var items = (data.features || []).map(photonPlace).filter(Boolean);
+        sortNearbyFirst(items, query, true);
+        suggestionCache.set(query.toLowerCase(), { items: items.slice(0, 6), expiresAt: Date.now() + 5 * 60 * 1000 });
+        renderSuggestions(items.concat(recentMatches), query);
+      } catch (error) {
+        if (requestId === suggestionRequestId) renderSuggestions(recentMatches, query);
+      }
+    }, 250);
   }
   function coordinatePlace(raw) {
     var m = raw.match(/^\\s*(-?\\d{1,2}(?:\\.\\d+)?)\\s*[, ]\\s*(-?\\d{1,3}(?:\\.\\d+)?)\\s*$/);
@@ -498,6 +588,7 @@
   }
   async function search(q, wideSearch) {
     if (!q || !q.trim()) return;
+    hideSuggestions();
     if (searchAbortController) searchAbortController.abort();
     searchAbortController = new AbortController();
     var requestId = ++searchRequestId, raw = q.trim(), wide = !!wideSearch;
@@ -1429,6 +1520,11 @@
     }
   }
   bind("form", "onsubmit", function (e) { e.preventDefault(); search(el("q").value); });
+  if (el("q")) {
+    el("q").addEventListener("focus", function () { scheduleSuggestions(el("q").value); });
+    el("q").addEventListener("input", function () { scheduleSuggestions(el("q").value); });
+    el("q").addEventListener("keydown", function (event) { if (event.key === "Escape") hideSuggestions(); });
+  }
   bind("btnClear", "onclick", function () { el("q").value = ""; el("hits").classList.remove("show"); });
   var categoryContainer = el("cats");
   if (categoryContainer) {
