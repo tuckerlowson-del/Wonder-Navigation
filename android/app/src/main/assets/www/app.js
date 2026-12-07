@@ -1227,6 +1227,10 @@
     if (el("buildingLabels")) el("buildingLabels").checked = cfg.buildingLabels;
     el("tutorialAgain").checked = cfg.tut;
     if (el("aboutBuild")) el("aboutBuild").textContent = (document.querySelector(".build-tag") || {}).textContent || "DEV BUILD";
+    if (el("aboutVersion")) {
+      var installedVersion = window.WonderNative && window.WonderNative.appVersion ? window.WonderNative.appVersion() : "";
+      el("aboutVersion").textContent = installedVersion || "Version unavailable in web preview";
+    }
   }
   syncSettingsUI();
   bind("btnClearFavs", "onclick", function () {
