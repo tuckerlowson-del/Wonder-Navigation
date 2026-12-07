@@ -1122,7 +1122,11 @@
     try {
       var coordinatePath = waypoints.map(function (point) { return point.lng + "," + point.lat; }).join(";");
       var url = OSRM + "/route/v1/driving/" + coordinatePath + "?overview=full&geometries=geojson&steps=true&alternatives=true";
-      var response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      var routeController = new AbortController();
+      var routeTimeout = setTimeout(function () { routeController.abort(); }, 15000);
+      var response;
+      try { response = await fetch(url, { signal: routeController.signal }); }
+      finally { clearTimeout(routeTimeout); }
       if (!response.ok) throw new Error("Routing service returned HTTP " + response.status);
       var data = await response.json();
       if (!data.routes || !data.routes[0]) throw new Error("No route was returned for these stops");
@@ -1451,7 +1455,11 @@
         var button = document.createElement("button"); button.type = "button";
         var strong = document.createElement("strong"); strong.textContent = item.label;
         var small = document.createElement("small");
-        small.textContent = item.at ? new Date(item.at).toLocaleString() : (item.distance ? fmtDist(item.distance) + " · " + fmtDur(item.duration || 0) + (item.averageSpeed != null ? " · avg " + Math.round(item.averageSpeed) + " km/h · max " + Math.round(item.maxSpeed || 0) + " km/h" : "") : (item.lat != null ? Number(item.lat).toFixed(5) + ", " + Number(item.lng).toFixed(5) : "Saved on this device"));
+        small.textContent = item.at ? new Date(item.at).toLocaleString() : (item.distance
+          ? fmtDist(item.distance) + " · " + fmtDur(item.duration || 0) +
+            (item.stops && item.stops.length ? " · via " + item.stops.length + " stops" : "") +
+            (item.averageSpeed != null ? " · avg " + Math.round(item.averageSpeed) + " km/h · max " + Math.round(item.maxSpeed || 0) + " km/h" : "")
+          : (item.lat != null ? Number(item.lat).toFixed(5) + ", " + Number(item.lng).toFixed(5) : "Saved on this device"));
         button.appendChild(strong); button.appendChild(small);
         button.onclick = function () {
           closeHistory();
