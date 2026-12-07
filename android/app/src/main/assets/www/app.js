@@ -46,6 +46,14 @@
   let userCountry = "za";
   let detailImageToken = 0;
   let searchRequestId = 0;
+  let searchAbortController = null;
+  function searchSignal(timeoutMs) {
+    var timeout = AbortSignal.timeout(timeoutMs);
+    if (!searchAbortController) return timeout;
+    return typeof AbortSignal.any === "function"
+      ? AbortSignal.any([searchAbortController.signal, timeout])
+      : searchAbortController.signal;
+  }
   function applyAccent() {
     document.documentElement.style.setProperty("--accent", cfg.accentColor);
     document.documentElement.style.setProperty("--route", cfg.routeColor);
@@ -441,7 +449,7 @@
     var endpoints = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
     for (var i = 0; i < endpoints.length; i++) {
       try {
-        var response = await fetch(endpoints[i], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json" }, body: "data=" + encodeURIComponent(query), signal: AbortSignal.timeout(11000) });
+        var response = await fetch(endpoints[i], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json" }, body: "data=" + encodeURIComponent(query), signal: searchSignal(11000) });
         if (requestId !== searchRequestId) return [];
         if (!response.ok) continue;
         var payload = await response.json();
@@ -467,6 +475,8 @@
   }
   async function search(q, wideSearch) {
     if (!q || !q.trim()) return;
+    if (searchAbortController) searchAbortController.abort();
+    searchAbortController = new AbortController();
     var requestId = ++searchRequestId, raw = q.trim(), wide = !!wideSearch;
     var coord = coordinatePlace(raw);
     if (coord) { openDetail(coord); if (map) map.flyTo({ center: [+coord.lon, +coord.lat], zoom: 16, duration: 850 }); sfx("tap"); return; }
@@ -483,7 +493,7 @@
       var queryText = categoryQuery(raw), cc = userCountry || "za", list = [];
       var localPromise = searchLocalOpenStreetMap(raw, requestId).catch(function () { return []; });
       var photonUrl = "https://photon.komoot.io/api/?q=" + encodeURIComponent(queryText) + "&limit=25&lang=en" + (fix ? "&lat=" + fix.lat + "&lon=" + fix.lng : "");
-      var photonPromise = fetch(photonUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6500) }).then(function (r) {
+      var photonPromise = fetch(photonUrl, { headers: { Accept: "application/json" }, signal: searchSignal(6500) }).then(function (r) {
         if (!r.ok) throw new Error("Photon HTTP " + r.status);
         return r.json();
       }).then(function (data) {
