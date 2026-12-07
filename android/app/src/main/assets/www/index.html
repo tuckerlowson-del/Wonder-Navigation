@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
 <meta name="theme-color" content="#05070a"/>
 <title>Wonder Navigation</title>
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
+<link rel="stylesheet" href="maplibre-gl.css"/>
 <link rel="stylesheet" href="app.css"/>
 </head>
 <body class="night">
@@ -211,22 +211,19 @@
 (function(){
   function load(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.body.appendChild(s);});}
   function loadMapLibre(){
-    return load('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js')
-      .catch(function(){return load('https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js');})
-      .catch(function(){return load('maplibre-gl.js');});
+    return load('maplibre-gl.js').catch(function(){
+      return load('https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js')
+        .catch(function(){return load('https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js');});
+    });
   }
   function boot(){
     loadMapLibre()
       .then(function(){return load('sounds-intro.js').catch(function(){});})
-      .then(function(){return load('sounds-nav.js').catch(function(){});})
-      .then(function(){return load('wn-patch.js').catch(function(){});})
-      .then(function(){return load('wn-force-osm.js').catch(function(){});})
       .then(function(){return load('app.js');})
-      .then(function(){return load('wn-nav-seq.js').catch(function(){});})
       .catch(function(error){
         window.__wnKillSplash&&window.__wnKillSplash();
         var e=document.getElementById('status');
-        if(e)e.textContent='Map engine could not load. Check your internet connection and try again.';
+        if(e)e.textContent='Map engine could not load. Check your internet connection and restart the app.';
         console.error('[Wonder Navigation] Startup failed:', error);
       });
   }
