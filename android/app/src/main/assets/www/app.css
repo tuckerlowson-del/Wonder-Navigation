@@ -686,9 +686,9 @@ button:active { filter: brightness(1.12); }
 }
 
 
-/* Prevent the empty route-results panel from appearing as a blank floating box. */
-#routes:empty,
-#hits:empty {
+/* Keep empty search/route containers from rendering as floating blank cards. */
+#routes { display: none !important; }
+#hits:not(:has(.row)) {
   display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;
