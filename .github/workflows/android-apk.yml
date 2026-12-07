@@ -46,7 +46,14 @@ jobs:
           cache: npm
 
       - name: Install locked web dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            npm install better-auth@^1.7.30 --save
+            npm audit fix
+            npm audit --audit-level=high
+          fi
+          npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Bundle MapLibre into Android assets
         run: node scripts/prepare-android-webview.mjs
