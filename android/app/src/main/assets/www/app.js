@@ -18,6 +18,7 @@
   const recents = readStored("wn_recents", []);
   const tripHistory = readStored("wn_trip_history", []);
   const locationTimeline = readStored("wn_location_timeline", []);
+  const plannedStops = readStored("wn_planned_stops", []);
   let savedHome = readStored("wn_home", null);
   let savedWork = readStored("wn_work", null);
   const cfg = {
@@ -41,6 +42,7 @@
   const saveTrips = () => { try { localStorage.setItem("wn_trip_history", JSON.stringify(tripHistory.slice(0, 50))); } catch (e) {} };
   const saveTimeline = () => { try { localStorage.setItem("wn_location_timeline", JSON.stringify(locationTimeline.slice(-500))); } catch (e) {} };
   const saveHomeWork = () => { try { localStorage.setItem("wn_home", JSON.stringify(savedHome)); localStorage.setItem("wn_work", JSON.stringify(savedWork)); } catch (e) {} };
+  const savePlannedStops = () => { try { localStorage.setItem("wn_planned_stops", JSON.stringify(plannedStops.slice(0, 8))); } catch (e) {} };
   const el = (id) => document.getElementById(id);
   function bind(id, event, fn) { var n = el(id); if (n) n[event] = fn; }
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
@@ -1068,22 +1070,61 @@
     else el("updateStatus").textContent = "Downloading " + availableUpdate.tag + " in the background. Android will notify you when it finishes.";
   });
   bind("btnInstallUpdate", "onclick", function () { if (window.WonderNative && window.WonderNative.installDownloadedUpdate) { el("updateStatus").textContent = "Opening Android installer…"; window.WonderNative.installDownloadedUpdate(); } });
+  function flattenRouteSteps(route) {
+    var steps = [];
+    (route.legs || []).forEach(function (leg, legIndex) {
+      (leg.steps || []).forEach(function (step) {
+        steps.push(Object.assign({}, step, { _legIndex: legIndex, _legCount: (route.legs || []).length }));
+      });
+    });
+    return steps;
+  }
   let routeTo = async function (dest) {
     if (!fix) { status("Need GPS fix first"); sfx("error"); return; }
     if (!map) return;
+    var finalDestination = {
+      name: dest && dest.name || "Destination",
+      lat: Number(dest && dest.lat),
+      lng: Number(dest && (dest.lng != null ? dest.lng : dest.lon))
+    };
+    var stops = Array.isArray(dest && dest.stops) ? dest.stops.map(function (stop) {
+      return { name: stop.name || "Stop", lat: Number(stop.lat), lng: Number(stop.lng != null ? stop.lng : stop.lon) };
+    }).filter(function (stop) { return Number.isFinite(stop.lat) && Number.isFinite(stop.lng); }).slice(0, 8) : [];
+    if (!Number.isFinite(finalDestination.lat) || !Number.isFinite(finalDestination.lng)) {
+      status("That destination does not have valid coordinates");
+      sfx("error");
+      return;
+    }
+    var waypoints = [{ name: "Current location", lat: fix.lat, lng: fix.lng }].concat(stops, [finalDestination]);
     window.__NOVANAV_ROUTE_STATUS = "routing";
-    status("Finding best routes…");
+    status(stops.length ? "Planning route with " + stops.length + " stops…" : "Finding best routes…");
     try {
-      var url = OSRM + "/route/v1/driving/" + fix.lng + "," + fix.lat + ";" + dest.lng + "," + dest.lat +
-        "?overview=full&geometries=geojson&steps=true&alternatives=true";
-      var r = await fetch(url);
-      if (!r.ok) throw new Error("route failed");
-      var j = await r.json();
-      if (!j.routes || !j.routes[0]) throw new Error("no route");
+      var coordinatePath = waypoints.map(function (point) { return point.lng + "," + point.lat; }).join(";");
+      var url = OSRM + "/route/v1/driving/" + coordinatePath + "?overview=full&geometries=geojson&steps=true&alternatives=true";
+      var response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error("Routing service returned HTTP " + response.status);
+      var data = await response.json();
+      if (!data.routes || !data.routes[0]) throw new Error("No route was returned for these stops");
       await waitForMapStyle();
-      var alts = j.routes.slice().sort(function(a,b){ return a.duration - b.duration; });
-      var route = alts[0];
-      session = { dest: dest, route: route, coords: route.geometry.coordinates, steps: route.legs[0].steps, distance: route.distance, duration: route.duration, startedAt: Date.now(), altIndex: 0, alts: alts, pendingReveal: true, currentStep: 0, _spoken: {}, breadcrumbs: [] };
+      var alternatives = data.routes.slice().sort(function (a, b) { return a.duration - b.duration; });
+      var route = alternatives[0];
+      session = {
+        dest: finalDestination,
+        stops: stops,
+        waypoints: waypoints,
+        route: route,
+        coords: route.geometry.coordinates,
+        steps: flattenRouteSteps(route),
+        distance: route.distance,
+        duration: route.duration,
+        startedAt: Date.now(),
+        altIndex: 0,
+        alts: alternatives,
+        pendingReveal: true,
+        currentStep: 0,
+        _spoken: {},
+        breadcrumbs: []
+      };
       window.__wnSession = session;
       document.body.classList.add("route-active");
       el("routebar").classList.add("show"); el("journey").classList.add("show"); el("maneuver").classList.add("show");
@@ -1095,25 +1136,25 @@
       window.__NOVANAV_LAST_ROUTE_ERROR = "";
       status("Navigation started");
       sfx("navstart");
-      speak("Starting navigation. Let's go.");
+      speak(stops.length ? "Starting your route with " + stops.length + " stops." : "Starting navigation.");
       follow = true; el("btnFollow").classList.add("on");
       drawRoute(session.coords);
-      map.fitBounds(new maplibregl.LngLatBounds().extend([fix.lng, fix.lat]).extend([dest.lng, dest.lat]), {
-        padding: { top: 150, right: 90, bottom: 190, left: 90 }, maxZoom: 16, duration: 900
-      });
+      var bounds = new maplibregl.LngLatBounds();
+      waypoints.forEach(function (point) { bounds.extend([point.lng, point.lat]); });
+      map.fitBounds(bounds, { padding: { top: 150, right: 90, bottom: 190, left: 90 }, maxZoom: 16, duration: 900 });
       setTimeout(function () {
         if (!session) return;
         session.pendingReveal = false;
         el("eta").textContent = fmtDur(route.duration);
-        el("routeSum").textContent = fmtDist(route.distance) + " · " + (dest.name || "Destination").split(",")[0];
+        el("routeSum").textContent = fmtDist(route.distance) + (stops.length ? " · via " + stops.length + " stops" : "") + " · " + finalDestination.name.split(",")[0];
         el("jLeft").textContent = fmtDist(route.distance) + " left";
         el("jEta").textContent = "ETA " + fmtDur(route.duration);
         status("");
       }, 1400);
-    } catch (e) {
+    } catch (error) {
       window.__NOVANAV_ROUTE_STATUS = "unavailable";
-      window.__NOVANAV_LAST_ROUTE_ERROR = String(e && e.message || e).slice(0, 180);
-      status("Routing failed — try again.");
+      window.__NOVANAV_LAST_ROUTE_ERROR = String(error && error.message || error).slice(0, 180);
+      status("Routing failed — check the connection or stop locations.");
       sfx("error");
     }
   };
