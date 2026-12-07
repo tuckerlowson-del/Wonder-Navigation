@@ -35,7 +35,7 @@
   const favs = readStored("wn_favs", []);
   const recents = readStored("wn_recents", []);
   const cfg = {
-    mapStyle: "dark", routeColor: S.routeColor || "#f0c35c",
+    mapStyle: S.mapStyle || "dark", routeColor: S.routeColor || "#f0c35c",
     accentColor: S.accentColor || "#e8b84a", units: S.units || "km",
     voiceOn: S.voiceOn !== false, soundsOn: S.soundsOn !== false,
     voiceRate: S.voiceRate || 1, voiceURI: S.voiceURI || "",
@@ -634,7 +634,32 @@
     b.onclick = function () { search(b.getAttribute("data-q")); sfx("tap"); };
   });
   bind("btnSettings", "onclick", function () { el("settings").classList.add("show"); sfx("settings"); });
+  function syncSettingsUI() {
+    el("mapStyle").value = cfg.mapStyle;
+    el("routeColor").value = cfg.routeColor;
+    el("accentColor").value = cfg.accentColor;
+    el("units").value = cfg.units;
+    el("pitch").value = String(cfg.pitch);
+    el("pitchVal").textContent = cfg.pitch + "°";
+    el("voiceOn").checked = cfg.voiceOn;
+    el("soundsOn").checked = cfg.soundsOn;
+    el("voiceRate").value = String(cfg.voiceRate);
+    el("autoNight").checked = cfg.autoNight;
+    el("tutorialAgain").checked = cfg.tut;
+  }
+  syncSettingsUI();
+  bind("btnClearFavs", "onclick", function () {
+    favs.splice(0, favs.length);
+    recents.splice(0, recents.length);
+    saveFavs();
+    saveRecents();
+    status("Favourites and recent searches cleared");
+    sfx("ok");
+  });
   bind("btnCloseSettings", "onclick", function () {
+    var nextStyle = el("mapStyle").value;
+    var styleChanged = nextStyle !== cfg.mapStyle;
+    cfg.mapStyle = nextStyle;
     cfg.routeColor = el("routeColor").value;
     cfg.accentColor = el("accentColor").value;
     cfg.units = el("units").value;
@@ -643,10 +668,23 @@
     cfg.soundsOn = el("soundsOn").checked;
     cfg.voiceRate = +el("voiceRate").value;
     cfg.voiceURI = el("voiceSel").value;
-    applyAccent(); save();
+    cfg.autoNight = el("autoNight").checked;
+    cfg.tut = el("tutorialAgain").checked;
+    applyAccent();
+    if (styleChanged && map) {
+      map.setStyle(STYLES[cfg.mapStyle] || RASTER_DARK);
+      map.once("style.load", function () {
+        if (session && session.coords) drawRoute(session.coords);
+      });
+    }
+    if (map && map.getLayer("route-line")) {
+      map.setPaintProperty("route-line", "line-color", cfg.routeColor);
+      if (map.getLayer("route-glow")) map.setPaintProperty("route-glow", "line-color", cfg.routeColor);
+    }
+    save();
     el("settings").classList.remove("show");
   });
-  bind("btnLocate", "onclick", function () { if (fix && map) map.flyTo({ center: [fix.lng, fix.lat], zoom: 16, duration: 800 }); });
+  bind("btnLocate", "onclick", function () { if (fix && map) map.flyTo({ center: [fix.lng, fix.lat], zoom: 16, duration: 800 }); else status("Waiting for GPS location permission…"); });
   bind("btnNorth", "onclick", function () { if (map) map.easeTo({ bearing: 0, duration: 500 }); });
   bind("btnFollow", "onclick", function () { follow = !follow; el("btnFollow").classList.toggle("on", follow); });
   bind("btn3d", "onclick", function () { use3d = !use3d; el("btn3d").classList.toggle("on", use3d); if (map) map.easeTo({ pitch: use3d ? cfg.pitch : 0, duration: 600 }); });
