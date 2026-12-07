@@ -242,7 +242,7 @@
     var glyphs = {
       arrow: '<svg viewBox="0 0 64 64"><path d="M32 3 52 54 32 43 12 54 32 3Z" fill="#111820" stroke="#fff0b0" stroke-width="2.5"/><path d="M32 8 45 45 32 37 19 45 32 8Z" fill="#f0bd43" stroke="#fff4c5" stroke-width="1.2"/></svg>',
       sport: '<svg viewBox="0 0 64 64"><path d="M32 4 43 22 56 48 32 41 8 48 21 22 32 4Z" fill="#f0bd43" stroke="#fff4c5" stroke-width="2.5"/><circle cx="32" cy="30" r="4" fill="#fff"/></svg>',
-      car: '<svg viewBox="0 0 64 64"><path d="M13 39 18 22q2-6 9-6h10q7 0 9 6l5 17v12h-7v-5H20v5h-7V39Z" fill="#f0bd43" stroke="#fff4c5" stroke-width="2.5"/><path d="m21 24 4-4h14l4 4 3 10H18l3-10Z" fill="#14202b" stroke="#fff"/></svg>',
+      car: '<svg viewBox="0 0 64 76"><defs><linearGradient id="carBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a5"/><stop offset=".42" stop-color="#f6c34f"/><stop offset="1" stop-color="#a65d0b"/></linearGradient><linearGradient id="carGlass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#bcecff"/><stop offset="1" stop-color="#183b59"/></linearGradient></defs><ellipse cx="32" cy="39" rx="23" ry="33" fill="#000" opacity=".42"/><path d="M13 53 9 42 13 19Q15 8 25 6h14q10 2 12 13l4 23-4 11v13H42v-7H22v7H13Z" fill="#7b430b" stroke="#ffe9a3" stroke-width="1.8"/><path d="M15 50 12 41 16 20Q18 11 26 9h12q8 2 10 11l4 21-3 9Z" fill="url(#carBody)" stroke="#fff0b6" stroke-width="1.5"/><path d="m19 23 5-8q2-3 8-3h1q6 0 8 3l5 8-3 12H22Z" fill="url(#carGlass)" stroke="#fff" stroke-width="1.5"/><path d="m22 40 20 0 4 8H18Z" fill="#d8891d" stroke="#ffe7a1" stroke-width="1.2"/><path d="M23 17 26 13h12l3 4M20 37h24M19 52l5 3h14l5-3" fill="none" stroke="#fff3c8" stroke-width="1.3"/><path d="M12 26 9 32l2 8h4l2-11M52 26l3 6-2 8h-4l-2-11" fill="#172434" stroke="#8b9eae" stroke-width="1.5"/><path d="M17 13 23 8M47 13 41 8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M20 60h6v4h-6Zm18 0h6v4h-6Z" fill="#fff4d0"/></svg>',
       compass: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="25" fill="#111820" stroke="#f4c451" stroke-width="3"/><path d="m32 8 9 25-9-5-9 5 9-25Z" fill="#fff0b0"/><path d="m32 56-9-25 9 5 9-5-9 25Z" fill="#d08b25"/></svg>',
       pin: '<svg viewBox="0 0 64 64"><path d="M32 58S11 36 11 24a21 21 0 1 1 42 0C53 36 32 58 32 58Z" fill="#f0bd43" stroke="#fff4c5" stroke-width="2.5"/><circle cx="32" cy="24" r="7" fill="#17202b"/></svg>'
     };
@@ -890,7 +890,11 @@
   function versionParts(value) { var m = String(value || "").match(/(\\d+)\\.(\\d+)\\.(\\d+)/); return m ? m.slice(1).map(Number) : [0,0,0]; }
   function compareVersion(a, b) { var x = versionParts(a), y = versionParts(b); for (var i=0;i<3;i++) if (x[i] !== y[i]) return x[i]-y[i]; return 0; }
   function showUpdateSheet() { var sheet = el("updateSheet"); if (sheet) { sheet.classList.add("show"); sheet.setAttribute("aria-hidden", "false"); } }
-  function closeUpdateSheet() { var sheet = el("updateSheet"); if (sheet) { sheet.classList.remove("show"); sheet.setAttribute("aria-hidden", "true"); } }
+  function closeUpdateSheet() {
+    var sheet = el("updateSheet");
+    if (sheet) { sheet.classList.remove("show"); sheet.setAttribute("aria-hidden", "true"); }
+    if (availableUpdate) { try { localStorage.setItem("wn_last_whats_new", availableUpdate.tag); } catch (e) {} }
+  }
   async function checkForUpdates(openSheet) {
     if (openSheet) { showUpdateSheet(); el("updateStatus").textContent = "Checking GitHub for a newer APK…"; }
     try {
@@ -901,7 +905,7 @@
         var rel = releases[i], tag = rel.tag_name || "";
         if (rel.draft || !rel.prerelease || !/^v\\d+\\.\\d+\\.\\d+$/.test(tag)) continue;
         var asset = (rel.assets || []).find(function (a) { return /Wonder-Navigation-DEV-BUILD-v\\d+\\.\\d+\\.\\d+\\.apk$/i.test(a.name || ""); });
-        if (asset) { found = { tag: tag, url: asset.browser_download_url, name: asset.name, page: rel.html_url }; break; }
+        if (asset) { found = { tag: tag, url: asset.browser_download_url, name: asset.name, page: rel.html_url, notes: rel.body || "No release notes were published for this build." }; break; }
       }
       var installed = window.WonderNative && window.WonderNative.appVersion ? window.WonderNative.appVersion() : (document.querySelector(".build-tag") || {}).textContent || "0.0.0";
       if (!found || compareVersion(found.tag, installed) <= 0) {
@@ -909,6 +913,8 @@
         return;
       }
       availableUpdate = found;
+      var notes = el("releaseNotes");
+      if (notes) notes.textContent = String(found.notes || "No release notes were published for this build.").replace(/^\s*#+\s*/gm, "").replace(/```[\s\S]*?```/g, "").trim();
       el("updateSummary").textContent = "New version available: DEV BUILD " + found.tag;
       el("updateStatus").textContent = "A newer APK is ready. Download it here, then tap Install. Android will ask you to confirm the update.";
       el("btnDownloadUpdate").disabled = false;
@@ -917,6 +923,9 @@
         el("updateStatus").textContent = "Update already downloaded. Tap Install update when you're ready.";
       } else el("btnInstallUpdate").hidden = true;
       if (openSheet) showUpdateSheet();
+      var lastSeen = "";
+      try { lastSeen = localStorage.getItem("wn_last_whats_new") || ""; } catch (e) {}
+      if (!openSheet && lastSeen !== found.tag) showUpdateSheet();
     } catch (e) {
       if (openSheet) { el("updateSummary").textContent = "Could not check for updates"; el("updateStatus").textContent = "Check your internet connection and try again."; }
       console.warn("Update check failed", e);
@@ -1055,7 +1064,15 @@
   el("cats") && el("cats").querySelectorAll("button").forEach(function (b) {
     b.onclick = function () { search(b.getAttribute("data-q")); sfx("tap"); };
   });
-  bind("btnSettings", "onclick", function () { fillVoices(); el("settings").classList.add("show"); sfx("settings"); });
+  function setSettingsTab(tab) {
+    document.querySelectorAll(".settings-tab").forEach(function (button) { button.classList.toggle("active", button.dataset.tab === tab); });
+    document.querySelectorAll(".settings-panel").forEach(function (panel) { panel.classList.toggle("active", panel.dataset.panel === tab); });
+  }
+  document.querySelectorAll(".settings-tab").forEach(function (button) {
+    button.addEventListener("click", function () { setSettingsTab(button.dataset.tab); sfx("tap"); });
+  });
+  bind("btnCloseSettingsTop", "onclick", function () { el("btnCloseSettings").click(); });
+  bind("btnSettings", "onclick", function () { fillVoices(); setSettingsTab("navigation"); el("settings").classList.add("show"); sfx("settings"); });
   function syncSettingsUI() {
     el("mapStyle").value = cfg.mapStyle;
     if (el("markerStyle")) el("markerStyle").value = cfg.markerStyle;
@@ -1070,6 +1087,7 @@
     el("autoNight").checked = cfg.autoNight;
     if (el("locationHistoryOn")) el("locationHistoryOn").checked = cfg.locationHistoryOn;
     el("tutorialAgain").checked = cfg.tut;
+    if (el("aboutBuild")) el("aboutBuild").textContent = (document.querySelector(".build-tag") || {}).textContent || "DEV BUILD";
   }
   syncSettingsUI();
   bind("btnClearFavs", "onclick", function () {
