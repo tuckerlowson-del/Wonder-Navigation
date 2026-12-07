@@ -32,7 +32,13 @@
       var map = window.__wnMap;
       var mapState = map && typeof map.isStyleLoaded === "function" && map.isStyleLoaded() ? "map ready" : "map loading";
       var provider = window.__NOVANAV_MAP_PROVIDER_INFO;
-      node.textContent = tag + " · MapLibre " + (typeof maplibregl !== "undefined" ? "loaded" : "missing") + " · " + mapState + " · " + (provider ? provider.vector : "map provider unavailable");
+      var version = window.WonderNative && window.WonderNative.appVersion ? window.WonderNative.appVersion() : "web preview";
+      var searchState = window.__NOVANAV_SEARCH_STATUS || "not started";
+      var routeState = window.__NOVANAV_ROUTE_STATUS || "not started";
+      node.textContent = version + " · MapLibre " + (typeof maplibregl !== "undefined" ? "loaded" : "missing") +
+        " · " + mapState + " · Search " + searchState + " · OSRM " + routeState +
+        " · " + (provider ? provider.vector : "map provider unavailable") +
+        (window.__NOVANAV_LAST_MAP_ERROR ? " · Map error recorded" : "");
     }
 
     function wire() {
