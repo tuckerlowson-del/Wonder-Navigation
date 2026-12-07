@@ -684,3 +684,12 @@ button:active { filter: brightness(1.12); }
   letter-spacing: .11em;
   line-height: 1.2;
 }
+
+
+/* Prevent the empty route-results panel from appearing as a blank floating box. */
+#routes:empty,
+#hits:empty {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
