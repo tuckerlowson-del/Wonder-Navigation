@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private var ttsReady = false
     private var activeDownloadId = -1L
     private var receiverRegistered = false
+    private var pendingInstallAfterPermission = false
     @Volatile private var trustedLocalPage = false
 
     private val locationPermission = registerForActivityResult(
@@ -178,6 +179,9 @@ class MainActivity : ComponentActivity() {
             }
             override fun onPageFinished(view: WebView?, url: String?) {
                 trustedLocalPage = url?.startsWith("https://appassets.androidplatform.net/") == true
+                if (intent?.action == "com.wonder.navigation.OPEN_UPDATES" && trustedLocalPage) {
+                    view?.postDelayed({ view.evaluateJavascript("window.openUpdateSheet && window.openUpdateSheet()", null) }, 500)
+                }
             }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 assetLoader.shouldInterceptRequest(request.url)
@@ -283,6 +287,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            pendingInstallAfterPermission = true
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
@@ -293,6 +298,14 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
         } catch (_: Exception) {
             webView.evaluateJavascript("window.onNativeUpdateFailed && window.onNativeUpdateFailed()", null)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (pendingInstallAfterPermission && Build.VERSION.SDK_INT >= 26 && packageManager.canRequestPackageInstalls()) {
+            pendingInstallAfterPermission = false
+            installDownloadedApk()
         }
     }
 
