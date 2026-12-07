@@ -1584,8 +1584,11 @@
     var candidateIsStopArrival = (candidateType === "arrive" || candidateType === "notification") &&
       session.stops && candidate._legIndex < session.stops.length;
     var idx = best;
+    var candidateAlreadyAnnounced = session._spoken && Object.keys(session._spoken).some(function (key) {
+      return key.indexOf(best + ":" + candidateType + ":") === 0;
+    });
     if (bestD < 35 && best + 1 < steps.length &&
-        (!candidateIsStopArrival || session._spoken && session._spoken[best + ":" + candidateType + ":"])) idx = best + 1;
+        (!candidateIsStopArrival || candidateAlreadyAnnounced)) idx = best + 1;
     session.currentStep = idx;
     updateTimelineProgress();
     var step = steps[idx];
