@@ -170,7 +170,7 @@
       else renderTutor();
     };
   }
-  if (cfg.tut) renderTutor(); else { var ov = el("overlay"); if (ov) ov.classList.remove("show"); }
+  var ov = el("overlay");\n  if (cfg.tut) { if (ov) ov.classList.add("show"); renderTutor(); }\n  else if (ov) ov.classList.remove("show");
   function fmtDist(m) {
     if (m == null) return "";
     if (cfg.units === "mi") { var mi = m / 1609.34; return mi < 0.1 ? Math.round(m * 3.281) + " ft" : mi.toFixed(mi < 10 ? 1 : 0) + " mi"; }
