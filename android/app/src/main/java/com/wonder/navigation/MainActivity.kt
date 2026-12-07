@@ -316,7 +316,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 try {
                     val request = DownloadManager.Request(uri)
-                        .setTitle("Wonder Navigation update")
+                        .setTitle("NovaNav update")
                         .setDescription("Downloading $safeName")
                         .setMimeType("application/vnd.android.package-archive")
                         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
