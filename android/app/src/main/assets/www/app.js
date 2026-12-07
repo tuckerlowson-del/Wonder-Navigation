@@ -1425,6 +1425,61 @@
     wn3LookupLimit();
     if (wn3.limitKmh == null) wn3RenderLimit();
   };
+  function wn3RenderRouteOptions() {
+    var panel = el("routeOptions"), button = el("btnAltRoute");
+    if (!panel || !button) return;
+    var alternatives = session && Array.isArray(session.alts) ? session.alts : [];
+    if (alternatives.length < 2) {
+      panel.replaceChildren();
+      panel.hidden = true;
+      button.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      return;
+    }
+    var fastest = Math.min.apply(null, alternatives.map(function (r) { return Number(r.duration) || Infinity; }));
+    var shortest = Math.min.apply(null, alternatives.map(function (r) { return Number(r.distance) || Infinity; }));
+    panel.replaceChildren();
+    alternatives.forEach(function (route, index) {
+      var option = document.createElement("button");
+      option.type = "button";
+      option.className = "route-option" + (index === session.altIndex ? " active" : "");
+      var labels = [];
+      if (route.duration === fastest) labels.push("Fastest");
+      if (route.distance === shortest) labels.push("Shortest");
+      var title = labels.length ? labels.join(" · ") : "Alternative " + (index + 1);
+      option.textContent = title + " — " + fmtDist(route.distance) + " · " + fmtDur(route.duration);
+      option.setAttribute("aria-pressed", index === session.altIndex ? "true" : "false");
+      option.addEventListener("click", function () { wn3SelectRoute(index); });
+      panel.appendChild(option);
+    });
+    button.hidden = false;
+    button.textContent = "Compare routes (" + alternatives.length + ")";
+  }
+  function wn3SelectRoute(index) {
+    if (!session || !session.alts || !session.alts[index]) return;
+    session.altIndex = index;
+    var route = session.alts[index];
+    session.route = route;
+    session.coords = route.geometry.coordinates;
+    session.steps = route.legs[0].steps;
+    session.distance = route.distance;
+    session.duration = route.duration;
+    session.currentStep = 0;
+    session._spoken = {};
+    drawRoute(session.coords);
+    renderTimeline();
+    el("routeSum").textContent = fmtDist(route.distance) + " · " + (session.dest.name || "Destination").split(",")[0];
+    el("eta").textContent = fmtDur(route.duration);
+    el("jLeft").textContent = fmtDist(route.distance) + " left";
+    el("jEta").textContent = "ETA " + fmtDur(route.duration);
+    var panel = el("routeOptions");
+    if (panel) panel.hidden = true;
+    var button = el("btnAltRoute");
+    if (button) button.setAttribute("aria-expanded", "false");
+    wn3RenderRouteOptions();
+    if (window.__NOVANAV_REFRESH_FUEL) window.__NOVANAV_REFRESH_FUEL();
+    speak("Alternative route selected");
+  }
   var wn3RouteTo = routeTo;
   routeTo = async function (dest) {
     var previous = session;
@@ -1433,28 +1488,18 @@
     if (!session.pendingReveal) {
       session.startedAt = previous && previous.startedAt || Date.now();
       if (previous && previous._wn3Stats) session._wn3Stats = previous._wn3Stats;
-      var alt = el("btnAltRoute");
-      if (alt) { alt.hidden = !(session.alts && session.alts.length > 1); alt.textContent = "Route 1/" + (session.alts || []).length; }
+      wn3RenderRouteOptions();
     } else setTimeout(function () {
-      if (!session) return;
-      var alt = el("btnAltRoute");
-      if (alt) { alt.hidden = !(session.alts && session.alts.length > 1); alt.textContent = "Route 1/" + (session.alts || []).length; }
+      if (session) wn3RenderRouteOptions();
     }, 1550);
   };
-  function wn3SwitchRoute() {
-    if (!session || !session.alts || session.alts.length < 2) return;
-    session.altIndex = ((session.altIndex || 0) + 1) % session.alts.length;
-    var route = session.alts[session.altIndex];
-    session.route = route; session.coords = route.geometry.coordinates; session.steps = route.legs[0].steps;
-    session.distance = route.distance; session.duration = route.duration; session.currentStep = 0; session._spoken = {};
-    drawRoute(session.coords); renderTimeline();
-    el("routeSum").textContent = fmtDist(route.distance) + " · " + (session.dest.name || "Destination").split(",")[0];
-    el("eta").textContent = fmtDur(route.duration); el("jLeft").textContent = fmtDist(route.distance) + " left";
-    el("jEta").textContent = "ETA " + fmtDur(route.duration);
-    var alt = el("btnAltRoute"); if (alt) alt.textContent = "Route " + (session.altIndex + 1) + "/" + session.alts.length;
-    speak("Alternative route selected");
-  }
-  bind("btnAltRoute", "onclick", wn3SwitchRoute);
+  bind("btnAltRoute", "onclick", function () {
+    var panel = el("routeOptions"), button = el("btnAltRoute");
+    if (!panel || !session || !session.alts || session.alts.length < 2) return;
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) wn3RenderRouteOptions();
+    button.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+  });
   var wn3OnFix = onFix;
   onFix = function (lng, lat, acc, heading, speed) {
     wn3OnFix(lng, lat, acc, heading, speed);
