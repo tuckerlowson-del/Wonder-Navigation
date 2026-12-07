@@ -129,6 +129,7 @@
     });
   }
   function speakWonder() {
+    if (!cfg.voiceOn) return Promise.resolve();
     return new Promise(function (resolve) {
       var done = false;
       function finish() { if (done) return; done = true; resolve(); }
@@ -157,8 +158,8 @@
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === "suspended") audioCtx.resume();
     } catch (e) {}
-    try { await playFordDoorChime(); } catch (e) {}
-    try { await speakWonder(); } catch (e) {}
+    if (cfg.soundsOn) { try { await playFordDoorChime(); } catch (e) {} }
+    if (cfg.voiceOn) { try { await speakWonder(); } catch (e) {} }
     hideSplash();
   }
   const TUTOR = [
@@ -490,6 +491,15 @@
         var wj = await wr.json(), wpages = wj && wj.query && wj.query.pages ? Object.values(wj.query.pages) : [];
         for (var w = 0; w < wpages.length; w++) {
           if (wpages[w].thumbnail && await showImage(wpages[w].thumbnail.source, wpages[w].title || "Wikipedia image", "https://en.wikipedia.org/wiki/" + encodeURIComponent((wpages[w].title || "").replace(/ /g, "_")))) return;
+        }
+      }
+      var openverseUrl = "https://api.openverse.org/v1/images/?q=" + encodeURIComponent(name + " " + area) + "&page_size=5&license=by,by-sa,cc0,pdm";
+      var or = await fetch(openverseUrl, { headers: { Accept: "application/json" } });
+      if (or.ok) {
+        var oj = await or.json(), results = oj.results || [];
+        for (var oi = 0; oi < results.length; oi++) {
+          var photo = results[oi];
+          if (photo.thumbnail && await showImage(photo.thumbnail, photo.title || "Openverse image", photo.foreign_landing_url || photo.url || "https://openverse.org/")) return;
         }
       }
     } catch (e) { console.warn("[Wonder Navigation] Place photo lookup failed:", e); }
