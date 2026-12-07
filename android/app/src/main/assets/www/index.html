@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
-<meta name="theme-color" content="#05070a"/>
-<title>Wonder Navigation</title>
+<meta name="theme-color" content="#071426"/>
+<title>NovaNav</title>
 <link rel="stylesheet" href="maplibre-gl.css"/>
 <link rel="stylesheet" href="app.css"/>
 </head>
@@ -16,7 +16,7 @@
  <div class="wn4-report-tools"><strong>Nearby community reports</strong><button type="button" id="wn4Refresh">Refresh</button></div><div id="wn4List" class="wn4-list"><div class="wn4-empty">Loading reports…</div></div>
  <form id="wn4Form" class="wn4-form"><h3>Report a road issue</h3><div class="wn4-location"><span id="wn4Location">Report location: current GPS position</span><button type="button" id="wn4UseMyLocation">Use GPS</button><button type="button" id="wn4UseMapCenter">Use map centre</button></div>
  <input type="hidden" id="wn4Lat"/><input type="hidden" id="wn4Lon"/><label for="wn4Type">Report type</label><select id="wn4Type"><option value="pothole">Pothole</option><option value="flood">Flooding</option><option value="accident">Accident</option><option value="roadwork">Roadworks</option><option value="danger">Dangerous road</option><option value="traffic">Traffic disruption</option><option value="closure">Road closure</option></select>
- <label for="wn4Description">Short description (optional)</label><textarea id="wn4Description" maxlength="180" rows="2" placeholder="Keep it brief. Do not report while driving."></textarea><button type="submit" id="wn4Submit">Submit report</button><small>Reports are shared with other Wonder Navigation users. Community votes help confirm them, and each report expires automatically. Do not use community reports as official or emergency information.</small></form>
+ <label for="wn4Description">Short description (optional)</label><textarea id="wn4Description" maxlength="180" rows="2" placeholder="Keep it brief. Do not report while driving."></textarea><button type="submit" id="wn4Submit">Submit report</button><small>Reports are shared with other NovaNav users. Community votes help confirm them, and each report expires automatically. Do not use community reports as official or emergency information.</small></form>
 </section></div>
 
 <script>
@@ -33,10 +33,10 @@
 </script>
 <div id="splash">
   <div class="logo-big" aria-hidden="true">
-    <svg viewBox="0 0 40 40" width="88" height="88"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f0c35c"/><stop offset="100%" stop-color="#e8a020"/></linearGradient></defs><circle cx="20" cy="20" r="18" fill="#0c1016" stroke="url(#sg)" stroke-width="2.2"/><path d="M12 26 C16 14 20 10 20 10 C20 10 24 14 28 26" fill="none" stroke="url(#sg)" stroke-width="2.6" stroke-linecap="round"/><circle cx="20" cy="16" r="3.4" fill="#f4f1ea"/></svg>
+    <img src="novanav-logo.svg" width="120" height="120" alt="" style="display:block;margin:0 auto;filter:drop-shadow(0 0 28px rgba(43,214,255,.35))"/>
   </div>
-  <div class="title">WONDER NAVIGATION</div>
-  <div class="sub">FIND YOUR WAY · DEV BUILD v1.5.19</div>
+  <div class="title">NovaNav</div>
+  <div class="sub">by Novera Technologies · DEV BUILD</div>
 </div>
 <div id="map"></div>
 <div id="map-vignette" aria-hidden="true"></div>
@@ -46,13 +46,11 @@
   <div class="top">
     <div class="panel brand glass">
       <div class="logo-row">
-        <div class="logo-mark" aria-hidden="true">
-          <svg viewBox="0 0 40 40" width="28" height="28"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f0c35c"/><stop offset="100%" stop-color="#e8a020"/></linearGradient></defs><circle cx="20" cy="20" r="18" fill="#0c1016" stroke="url(#g)" stroke-width="2"/><path d="M12 26 C16 14 20 10 20 10 C20 10 24 14 28 26" fill="none" stroke="url(#g)" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="16" r="3.2" fill="#f4f1ea"/></svg>
-        </div>
+        <div class="logo-mark" aria-hidden="true"><img src="novanav-icon.svg" width="28" height="28" alt=""/></div>
         <div>
-          <div class="k">WONDER NAVIGATION</div>
+          <div class="k">NovaNav</div>
           <div class="t" id="place">Locating…</div>
-          <div class="build-tag">DEV BUILD v1.5.19</div>
+          <div class="build-tag">DEV BUILD</div>
         </div>
       </div>
       <div class="m" id="weather"></div>
@@ -133,7 +131,7 @@
   <section class="timeline-sheet glass" role="dialog" aria-modal="true" aria-labelledby="timelineTitle">
     <header class="timeline-head">
       <div>
-        <p class="timeline-eyebrow">WONDER NAVIGATION · LIVE ROUTE</p>
+        <p class="timeline-eyebrow">NovaNav · LIVE ROUTE</p>
         <h2 id="timelineTitle">Journey timeline</h2>
         <p id="timelineSummary">Your route, step by step</p>
       </div>
@@ -144,12 +142,12 @@
   </section>
 </div>
 <div id="overlay"><div class="panel glass" id="tutor"></div></div>
-<div id="historySheet" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass" role="dialog" aria-modal="true" aria-labelledby="historyTitle"><header class="timeline-head"><div><p class="timeline-eyebrow">WONDER NAVIGATION · ON THIS DEVICE</p><h2 id="historyTitle">Your places & timeline</h2><p id="historySummary">Recent searches and saved journeys</p></div><button type="button" id="btnCloseHistory" class="timeline-close" aria-label="Close history">×</button></header><div id="historyItems" class="timeline-steps"></div><button type="button" id="btnClearHistory" class="btn btn-ghost">Clear history & timeline</button></section></div>
-<div id="updateSheet" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass update-sheet" role="dialog" aria-modal="true" aria-labelledby="updateTitle"><header class="timeline-head"><div><p class="timeline-eyebrow">WONDER STUDIOS · UPDATES</p><h2 id="updateTitle">Wonder Navigation update</h2><p id="updateSummary">Checking for the latest build…</p></div><button type="button" id="btnCloseUpdate" class="timeline-close" aria-label="Close update">×</button></header><div class="update-status" id="updateStatus">Checking GitHub releases…</div><div class="release-notes-wrap"><h3>What’s new</h3><pre id="releaseNotes" class="release-notes">Loading release notes…</pre></div><button type="button" id="btnDownloadUpdate" class="btn btn-accent" disabled>Download update</button><button type="button" id="btnInstallUpdate" class="btn btn-ghost" hidden>Install downloaded update</button></section></div>
+<div id="historySheet" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass" role="dialog" aria-modal="true" aria-labelledby="historyTitle"><header class="timeline-head"><div><p class="timeline-eyebrow">NovaNav · ON THIS DEVICE</p><h2 id="historyTitle">Your places & timeline</h2><p id="historySummary">Recent searches and saved journeys</p></div><button type="button" id="btnCloseHistory" class="timeline-close" aria-label="Close history">×</button></header><div id="historyItems" class="timeline-steps"></div><button type="button" id="btnClearHistory" class="btn btn-ghost">Clear history & timeline</button></section></div>
+<div id="updateSheet" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass update-sheet" role="dialog" aria-modal="true" aria-labelledby="updateTitle"><header class="timeline-head"><div><p class="timeline-eyebrow">NOVERA TECHNOLOGIES · UPDATES</p><h2 id="updateTitle">NovaNav update</h2><p id="updateSummary">Checking for the latest build…</p></div><button type="button" id="btnCloseUpdate" class="timeline-close" aria-label="Close update">×</button></header><div class="update-status" id="updateStatus">Checking GitHub releases…</div><div class="release-notes-wrap"><h3>What’s new</h3><pre id="releaseNotes" class="release-notes">Loading release notes…</pre></div><button type="button" id="btnDownloadUpdate" class="btn btn-accent" disabled>Download update</button><button type="button" id="btnInstallUpdate" class="btn btn-ghost" hidden>Install downloaded update</button></section></div>
 <div id="voiceSetup" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass" role="dialog" aria-modal="true"><header class="timeline-head"><div><p class="timeline-eyebrow">VOICE GUIDANCE SETUP</p><h2>Enable voice output</h2><p>To enable voice output, choose a female or male voice in your phone’s Text-to-speech settings.</p></div></header><button type="button" id="btnVoiceSetup" class="btn btn-accent">Open voice settings</button><button type="button" id="btnVoiceSetupLater" class="btn btn-ghost">Do this later</button></section></div>
 <div id="settings">
   <div class="sheet settings-sheet">
-    <header class="settings-header"><div><p class="timeline-eyebrow">WONDER NAVIGATION</p><h2>Settings</h2></div><button type="button" id="btnCloseSettingsTop" class="timeline-close" aria-label="Close settings">×</button></header>
+    <header class="settings-header"><div><p class="timeline-eyebrow">NovaNav</p><h2>Settings</h2></div><button type="button" id="btnCloseSettingsTop" class="timeline-close" aria-label="Close settings">×</button></header>
     <nav class="settings-tabs" aria-label="Settings categories">
       <button type="button" class="settings-tab active" data-tab="navigation">Navigation</button>
       <button type="button" class="settings-tab" data-tab="appearance">Appearance</button>
@@ -158,7 +156,7 @@
       <button type="button" class="settings-tab" data-tab="about">About</button>
     </nav>
     <section class="settings-panel active" data-panel="navigation">
-      <div class="field"><label>Navigation marker / vehicle display</label><select id="markerStyle"><option value="arrow">Wonder Arrow</option><option value="sport">Sport Arrow</option><option value="car">3D Car</option><option value="compass">Compass</option><option value="pin">Pin</option></select></div>
+      <div class="field"><label>Navigation marker / vehicle display</label><select id="markerStyle"><option value="arrow">NovaNav Arrow</option><option value="sport">Sport Arrow</option><option value="car">3D Car</option><option value="compass">Compass</option><option value="pin">Pin</option></select></div>
       <div class="field"><label>Distance units</label><select id="units"><option value="km">Kilometers</option><option value="mi">Miles</option></select></div>
       <div class="field"><label>3D map tilt</label><input id="pitch" type="range" min="0" max="70" step="5" value="58"/><div class="hint" id="pitchVal">58°</div></div>
       <div class="field"><label>Speed warning threshold (km/h above limit)</label><select id="speedWarningThreshold"><option value="3">3 km/h</option><option value="5">5 km/h</option><option value="6">6 km/h</option><option value="8">8 km/h</option><option value="10">10 km/h</option><option value="15">15 km/h</option></select></div>
@@ -171,15 +169,13 @@
       <div class="field"><label>Fuel price (R / litre)</label><input id="fuelPriceZar" type="number" min="1" max="80" step="0.1" value="24.5"/></div>
       <p class="settings-note">Fuel cost on routes is an estimate from your values above. It is not a live pump price.</p>
       <div class="field"><label>Saved destinations</label><button type="button" class="btn btn-ghost" id="btnSetHomeHere" style="width:100%">Set current location as Home</button><button type="button" class="btn btn-ghost" id="btnSetWorkHere" style="width:100%;margin-top:8px">Set current location as Work</button></div>
-      <p class="settings-note">The marker changes the vehicle symbol on the map. Route calculation currently uses the available driving route service.</p>
     </section>
     <section class="settings-panel" data-panel="appearance">
       <div class="field"><label>Map style</label><select id="mapStyle"><option value="dark">Night Drive</option><option value="night">Night Drive</option><option value="liberty">Day Streets</option><option value="bright">Classic Bright</option><option value="city3d">Dark 3D City</option></select></div>
       <div class="field row-check"><label><input type="checkbox" id="buildings3d" checked/> Show 3D buildings</label></div>
       <div class="field row-check"><label><input type="checkbox" id="buildingLabels" checked/> Show building names (where mapped)</label></div>
-      <p class="settings-note">3D buildings and names use OpenStreetMap building data. Coverage and height accuracy vary by area; some buildings will remain flat or unnamed.</p>
-      <div class="field"><label>Route color</label><select id="routeColor"><option value="#f0c35c">Amber Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice Blue</option><option value="#ff7a6e">Coral</option><option value="#c084fc">Violet</option><option value="#22d3ee">Cyan</option></select></div>
-      <div class="field"><label>Interface color</label><select id="accentColor"><option value="#e8b84a">Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice</option><option value="#ff7a6e">Coral</option><option value="#c084fc">Violet</option></select></div>
+      <div class="field"><label>Route color</label><select id="routeColor"><option value="#24d8ff">Nova Cyan</option><option value="#f0c35c">Amber Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice Blue</option><option value="#ff7a6e">Coral</option><option value="#c084fc">Violet</option></select></div>
+      <div class="field"><label>Interface color</label><select id="accentColor"><option value="#2bd6ff">Nova Cyan</option><option value="#e8b84a">Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice</option><option value="#ff7a6e">Coral</option><option value="#c084fc">Violet</option></select></div>
       <div class="field row-check"><label><input type="checkbox" id="autoNight" checked/> Prefer dark map at night</label></div>
     </section>
     <section class="settings-panel" data-panel="voice">
@@ -193,13 +189,12 @@
     <section class="settings-panel" data-panel="privacy">
       <div class="field row-check"><label><input type="checkbox" id="locationHistoryOn" checked/> Save my timeline on this device</label></div>
       <div class="field"><p class="hint">Export your saved places, favourites, history and settings to a backup file you control. Restore it after reinstalling.</p><button type="button" class="btn btn-ghost" id="btnBackupExport" style="width:100%">Save backup to phone</button><button type="button" class="btn btn-ghost" id="btnBackupImport" style="width:100%;margin-top:8px">Restore backup from phone</button></div>
-      <p class="settings-note">Wonder Navigation keeps saved places, favourites, searches and timeline on this phone unless you export or clear them. Cloud sync is optional and not required.</p>
     </section>
     <section class="settings-panel" data-panel="about">
       <div class="about-card" id="diagCard"><strong>Diagnostics</strong><span id="diagInfo">Loading…</span><small>Version, map engine and last errors (no secrets).</small></div>
-      <div class="about-card"><strong>Wonder Navigation</strong><span id="aboutBuild">DEV BUILD</span><small>Map data © OpenStreetMap contributors · Map tiles © OpenFreeMap / OSM</small></div>
+      <div class="about-card"><strong>NovaNav</strong><span id="aboutBuild">DEV BUILD</span><small>NovaNav by Novera Technologies · Map data © OpenStreetMap contributors</small></div>
+      <div class="about-card"><strong>Novera Technologies</strong><span>Parent company</span><small>Product: NovaNav · Package ID unchanged (com.wonder.navigation)</small></div>
       <div class="field"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap licence & attribution</a></div>
-      <div class="field"><a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Geocoding service usage policy</a></div>
       <div class="field"><a href="https://github.com/tuckerlowson-del/Wonder-Navigation" target="_blank" rel="noopener">Source code on GitHub</a></div>
     </section>
     <button type="button" class="btn btn-accent close" id="btnCloseSettings">Save & close</button>
@@ -241,11 +236,12 @@
       .then(function(){return load('wn-app-fix.js').catch(function(){});})
       .then(function(){return load('wn-nav-seq.js').catch(function(){});})
       .then(function(){return load('wn-features.js').catch(function(){});})
+      .then(function(){return load('wn-novanav-brand.js').catch(function(){});})
       .catch(function(error){
         window.__wnKillSplash&&window.__wnKillSplash();
         var e=document.getElementById('status');
         if(e)e.textContent='Map engine could not load. Check your internet connection and restart the app.';
-        console.error('[Wonder Navigation] Startup failed:', error);
+        console.error('[NovaNav] Startup failed:', error);
       });
   }
   boot();
