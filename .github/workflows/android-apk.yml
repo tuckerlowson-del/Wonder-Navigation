@@ -77,6 +77,28 @@ jobs:
           echo "Next semantic DEV build: $BUILD_VERSION"
           sed -i -E "s/DEV BUILD v[0-9]+\.[0-9]+\.[0-9]+/DEV BUILD v${BUILD_VERSION}/g" android/app/src/main/assets/www/index.html
 
+      - name: Prepare stable app signing (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.WONDER_NAV_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.WONDER_NAV_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.WONDER_NAV_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.WONDER_NAV_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            KEYSTORE_FILE="$RUNNER_TEMP/wonder-navigation-signing.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_FILE"
+            {
+              echo "WONDER_KEYSTORE_FILE=$KEYSTORE_FILE"
+              echo "WONDER_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "WONDER_KEY_ALIAS=$KEY_ALIAS"
+              echo "WONDER_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Stable signing key configured."
+          else
+            echo "::warning::Stable signing secrets are not configured; this build will use the temporary Android debug key and cannot be installed as an in-place update over differently signed builds."
+          fi
+
       - name: Assemble debug APK
         working-directory: android
         run: |
