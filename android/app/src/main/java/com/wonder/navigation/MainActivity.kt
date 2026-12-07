@@ -286,6 +286,10 @@ class MainActivity : ComponentActivity() {
             webView.evaluateJavascript("window.onNativeUpdateFailed && window.onNativeUpdateFailed()", null)
             return
         }
+        if (!hasMatchingSigningCertificate(file)) {
+            webView.evaluateJavascript("window.onNativeUpdateIncompatible && window.onNativeUpdateIncompatible()", null)
+            return
+        }
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
             pendingInstallAfterPermission = true
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
@@ -298,6 +302,22 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
         } catch (_: Exception) {
             webView.evaluateJavascript("window.onNativeUpdateFailed && window.onNativeUpdateFailed()", null)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hasMatchingSigningCertificate(apk: File): Boolean {
+        return try {
+            val currentFlags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+            val current = packageManager.getPackageInfo(packageName, currentFlags)
+            val incoming = packageManager.getPackageArchiveInfo(apk.absolutePath, currentFlags) ?: return false
+            val currentSignatures = if (Build.VERSION.SDK_INT >= 28) current.signingInfo?.apkContentsSigners else current.signatures
+            val incomingSignatures = if (Build.VERSION.SDK_INT >= 28) incoming.signingInfo?.apkContentsSigners else incoming.signatures
+            val currentSet = currentSignatures.orEmpty().map { it.toCharsString() }.toSet()
+            val incomingSet = incomingSignatures.orEmpty().map { it.toCharsString() }.toSet()
+            currentSet.isNotEmpty() && currentSet == incomingSet
+        } catch (_: Exception) {
+            false
         }
     }
 
