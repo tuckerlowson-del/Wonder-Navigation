@@ -338,6 +338,8 @@
       saveTimeline();
     }
     setPuck(lng, lat, heading);
+    var plannedStart = el("btnStartPlannedRoute");
+    if (plannedStart) plannedStart.disabled = plannedStops.length === 0 || !fix;
     var sp = speed > 1.3 ? Math.round(speed * (cfg.units === "mi" ? 2.23694 : 3.6)) : 0;
     var se = el("speed"); if (se) se.textContent = String(sp);
     if (window.__wnStage3UpdateSpeed) window.__wnStage3UpdateSpeed(speed, accuracy);
