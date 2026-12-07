@@ -1007,7 +1007,9 @@
       for (var i=0;i<releases.length;i++) {
         var rel = releases[i], tag = rel.tag_name || "";
         if (rel.draft || !rel.prerelease || !/^v\\d+\\.\\d+\\.\\d+$/.test(tag)) continue;
-        var asset = (rel.assets || []).find(function (a) { return /Wonder-Navigation-DEV-BUILD-v\\d+\\.\\d+\\.\\d+\\.apk$/i.test(a.name || ""); });
+        var assets = rel.assets || [];
+        var asset = assets.find(function (a) { return /NovaNav-DEV-BUILD-v\\d+\\.\\d+\\.\\d+\\.apk$/i.test(a.name || ""); }) ||
+          assets.find(function (a) { return /Wonder-Navigation-DEV-BUILD-v\\d+\\.\\d+\\.\\d+\\.apk$/i.test(a.name || ""); });
         if (asset) { found = { tag: tag, url: asset.browser_download_url, name: asset.name, page: rel.html_url, notes: rel.body || "No release notes were published for this build." }; break; }
       }
       var installed = window.WonderNative && window.WonderNative.appVersion ? window.WonderNative.appVersion() : (document.querySelector(".build-tag") || {}).textContent || "0.0.0";
