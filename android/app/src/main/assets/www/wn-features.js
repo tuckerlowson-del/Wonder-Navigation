@@ -12,7 +12,11 @@
       var current = sum.textContent || "";
       var base = current.replace(/\s·\s~R[\d,.]+\s+fuel$/i, "");
       var session = window.__wnSession;
-      if (!base || /preparing navigation|\.\.\.|…/i.test(base) || !session || !Number.isFinite(Number(session.distance)) || Number(session.distance) <= 0) return;
+      if (!session) {
+        if (sum.textContent !== base) sum.textContent = base;
+        return;
+      }
+      if (!base || /preparing navigation|\.\.\.|…/i.test(base) || !Number.isFinite(Number(session.distance)) || Number(session.distance) <= 0) return;
       var km = Number(session.distance) / 1000;
       var litres = km * (Math.max(3, Math.min(30, Number(cfg.fuelConsumption) || 8)) / 100);
       var cost = litres * Math.max(1, Math.min(80, Number(cfg.fuelPriceZar) || 24.5));
@@ -60,6 +64,11 @@
         map.on("style.load", updateDiagnostics);
       }
       renderFuelEstimate();
+      var sum = document.getElementById("routeSum");
+      if (sum && window.MutationObserver && !sum.__novanavFuelObserver) {
+        sum.__novanavFuelObserver = new MutationObserver(renderFuelEstimate);
+        sum.__novanavFuelObserver.observe(sum, { childList: true, characterData: true, subtree: true });
+      }
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire, { once: true });
