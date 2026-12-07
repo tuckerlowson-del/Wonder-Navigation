@@ -23,7 +23,9 @@ NovaNav is a phone-first real-world map and navigation application. It uses MapL
 
 ## Current app foundation
 
-The Android app includes a map-first screen, GPS location, 2D/3D camera controls, vector building extrusions where source data supports them, place search, place details, driving routes, route alternatives, voice guidance, manoeuvre/timeline UI, speed display, mapped speed-limit warnings where OSM data exists, saved Home/Work locations, favourites, recent searches, trip history, fuel estimates, and community road reports.
+The Android app includes a map-first screen, GPS location, 2D/3D camera controls, vector building extrusions where source data supports them, place search, place details, route alternatives, voice guidance, manoeuvre/timeline UI, speed display, mapped speed-limit warnings where OSM data exists, saved Home/Work locations, favourites, recent searches, trip history, fuel estimates, and community road reports.
+
+The current feature branch additionally contains Photon autocomplete, a configurable nearby-search radius, licensed-photo matching, call/website/copy/share place actions, offline saved-place details, a metric scale, coordinate inspection, a multi-stop route-plan interface, South African emergency-number quick access, and a privacy-reviewed diagnostic report. These additions are pending CI and physical-device verification and are not yet part of a published APK.
 
 Saved places and preferences are stored locally on the device. The app does not claim to provide live traffic or official emergency dispatch.
 
@@ -33,6 +35,8 @@ Saved places and preferences are stored locally on the device. The app does not 
 - OSRM is a public routing service, not a live traffic feed. Route times are estimates based on its routing data.
 - Posted speed-limit information is only shown when a compatible OSM `maxspeed` tag is mapped. It is not an authoritative live speed-limit service.
 - Community reports are user-submitted and are not official alerts. SANRAL i-TRAFFIC remains an external official source, not an in-app live feed.
+- South African emergency quick access opens the phone dialer for the displayed numbers; NovaNav does not place calls automatically or dispatch responders.
+- Vehicle-routing features are for people who are legally permitted and appropriately licensed to operate the relevant vehicle. Do not use them to drive if you are not legally allowed to do so.
 - NovaNav does not scrape Google Maps listings, photos, coordinates or reviews. Reviews are not copied into the app; an external provider link may be offered instead.
 - Place photos are shown only when a source returns a matching image with reusable licence metadata and attribution. If no suitable photo is found, the photo area remains empty.
 - Offline saved-place details are stored locally. New map tiles, online search, weather and routing still require a network connection. No offline routing is claimed.
