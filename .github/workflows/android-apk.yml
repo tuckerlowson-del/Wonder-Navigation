@@ -123,25 +123,32 @@ jobs:
             --no-daemon \
             --stacktrace
 
-      - name: Build signed Play Store App Bundle
-        if: env.WONDER_KEYSTORE_FILE != ''
-        working-directory: android
+      - name: Validate APK metadata and bundled Android UI
+        env:
+          BUILD_VERSION: ${{ steps.version.outputs.build_version }}
+          EXPECTED_VERSION_CODE: ${{ github.run_number }}
         run: |
-          gradle bundleRelease \
-            -PserverUrl="${{ steps.url.outputs.value }}" \
-            -PdevBuildVersion="${{ steps.version.outputs.build_version }}" \
-            -PdevBuildCode="${{ github.run_number }}" \
-            --no-daemon \
-            --stacktrace
-
-      - name: Upload Play Store App Bundle
-        if: env.WONDER_KEYSTORE_FILE != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: NovaNav-Play-Store-AAB
-          path: android/app/build/outputs/bundle/release/*.aab
-          if-no-files-found: error
-          retention-days: 14
+          set -euo pipefail
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -n 1)
+          test -s "$APK"
+          AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -n "$AAPT"
+          test -n "$APKSIGNER"
+          BADGING=$("$AAPT" dump badging "$APK")
+          echo "$BADGING" | grep -F "name='com.wonder.navigation' versionCode='$EXPECTED_VERSION_CODE' versionName='DEV BUILD v$BUILD_VERSION'"
+          "$APKSIGNER" verify "$APK"
+          unzip -l "$APK" | grep -F "assets/www/wn-map-provider.js"
+          unzip -l "$APK" | grep -F "assets/www/wn-novanav-brand.js"
+          unzip -l "$APK" | grep -F "assets/www/wn-search-fix.js"
+          unzip -p "$APK" assets/www/index.html | grep -F "wn-map-provider.js"
+          unzip -p "$APK" assets/www/index.html | grep -F "detailMeta"
+          unzip -p "$APK" assets/www/app.js | grep -F "placeAddress"
+          unzip -p "$APK" assets/www/app.js | grep -F "searchAbortController"
+          if unzip -l "$APK" | grep -E "assets/www/wn-(patch|map-boot|force-osm|app-fix)\\.js"; then
+            echo "::error::An obsolete competing map bootstrap is still bundled."
+            exit 1
+          fi
 
       - name: Prepare single APK file
         run: |
@@ -157,7 +164,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NovaNav-apk
-          path: dist/NovaNav.apk
+          path: |
+            dist/NovaNav.apk
+            dist/NovaNav-DEV-BUILD-v${{ steps.version.outputs.build_version }}.apk
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
