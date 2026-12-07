@@ -101,7 +101,7 @@ class ReleaseCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("NovaNav update available")
             .setContentText("DEV BUILD $tag is ready. Open NovaNav to download it.")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("A newer Wonder Navigation APK ($tag) is available. Open the app to download and install it."))
+            .setStyle(NotificationCompat.BigTextStyle().bigText("A newer NovaNav APK ($tag) is available. Open the app to download and install it."))
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
