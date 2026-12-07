@@ -787,3 +787,33 @@ body.route-active #hud .tools .tool{width:42px;height:40px}
 
 /* Bottom speedometer and compass cluster */
 .mid{left:12px;bottom:calc(158px + env(safe-area-inset-bottom))}.speed-row{align-items:center;gap:8px}.panel.speed{border:1px solid rgba(240,195,92,.34);box-shadow:0 8px 24px #0008}.compass{border-color:rgba(240,195,92,.38);box-shadow:0 8px 24px #0008}.wn-location-marker svg{display:block}@media(max-width:390px){.mid{left:8px;bottom:calc(154px + env(safe-area-inset-bottom))}}
+
+
+/* v1.5.3: grouped settings, place intelligence and release notes */
+.settings-sheet{max-width:520px!important;max-height:min(92dvh,900px)!important;display:flex;flex-direction:column;gap:12px}
+.settings-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.settings-header h2{margin:3px 0 0!important;font-size:1.35rem!important}
+.settings-tabs{display:flex;gap:7px;overflow-x:auto;padding:3px 0 9px;scrollbar-width:none}
+.settings-tabs::-webkit-scrollbar{display:none}
+.settings-tab{flex:0 0 auto;border:1px solid var(--stroke);border-radius:999px;padding:9px 13px;background:rgba(255,255,255,.045);color:var(--muted);font-size:.78rem;font-weight:700}
+.settings-tab.active{background:linear-gradient(135deg,rgba(44,154,226,.3),rgba(30,95,150,.2));border-color:rgba(92,190,255,.6);color:#eaf7ff}
+.settings-panel{display:none;overflow-y:auto;min-height:0;padding:2px 2px 12px}
+.settings-panel.active{display:block}
+.settings-note{font-size:.72rem;line-height:1.5;color:var(--muted);padding:10px 12px;border:1px solid var(--stroke-soft);border-radius:12px}
+.about-card{display:grid;gap:6px;padding:16px;border:1px solid var(--stroke);border-radius:16px;background:linear-gradient(145deg,rgba(37,117,174,.2),rgba(8,16,28,.4))}
+.about-card strong{font-size:1rem}.about-card span{font-size:.72rem;color:#8bd5ff;font-weight:800}.about-card small{font-size:.68rem;color:var(--muted);line-height:1.45}
+#settings .field a{color:#8bd5ff;font-size:.8rem;text-decoration:none}
+.place-facts{display:grid;gap:8px;margin-top:8px}
+.place-source{font-size:.7rem;color:#8bd5ff}
+.place-fact,.place-reviews{display:grid;grid-template-columns:92px minmax(0,1fr);gap:9px;padding:8px 10px;border-radius:11px;background:rgba(255,255,255,.045);font-size:.75rem;line-height:1.4}
+.place-fact b,.place-reviews b{color:var(--muted);font-weight:700}
+.place-fact span,.place-reviews span{overflow-wrap:anywhere}
+.place-reviews{grid-template-columns:1fr;gap:4px;border:1px solid rgba(255,255,255,.08)}
+.release-notes-wrap{padding:12px;border:1px solid var(--stroke);border-radius:14px;background:rgba(255,255,255,.035)}
+.release-notes-wrap h3{margin:0 0 8px;font-size:.9rem}
+.release-notes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto;margin:0;color:var(--muted);font:.78rem/1.55 system-ui,sans-serif}
+#detail .detail-actions{flex-wrap:wrap}
+#detail .detail-actions .btn{min-width:calc(50% - 6px)}
+#hits .row .tag{display:block;margin-top:4px}
+@media(max-height:680px){.settings-sheet{max-height:95dvh!important}.settings-panel{max-height:52dvh}}
+@media(max-width:360px){.settings-tab{padding:8px 10px;font-size:.72rem}.place-fact{grid-template-columns:75px minmax(0,1fr)}}
