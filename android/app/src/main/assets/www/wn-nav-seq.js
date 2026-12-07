@@ -4,26 +4,6 @@
 
   function settings() { return window.__NOVANAV_CFG || {}; }
 
-  function playUrl(url, maxMs) {
-    return new Promise(function (resolve) {
-      if (settings().soundsOn === false) { resolve(); return; }
-      var done = false;
-      function finish() { if (done) return; done = true; resolve(); }
-      var timer = setTimeout(finish, maxMs || 5000);
-      try {
-        var audio = new Audio(url);
-        audio.volume = 1;
-        audio.onended = function () { clearTimeout(timer); finish(); };
-        audio.onerror = function () { clearTimeout(timer); finish(); };
-        var playing = audio.play();
-        if (playing && playing.catch) playing.catch(function () { clearTimeout(timer); finish(); });
-      } catch (error) {
-        clearTimeout(timer);
-        finish();
-      }
-    });
-  }
-
   function speakConfigured(text) {
     return new Promise(function (resolve) {
       if (settings().voiceOn === false) { resolve(); return; }
@@ -91,7 +71,6 @@
       if (left) left.textContent = "Route ready";
       if (eta) eta.textContent = "Starting";
       await speakConfigured("Fasten your seatbelts");
-      await playUrl((window.__WN_SOUNDS && window.__WN_SOUNDS.navstart) || "sounds/navstart.mp3", 6500);
       await speakConfigured("Have a safe journey");
       showRouteLayers(map);
       if (status) status.textContent = "";
