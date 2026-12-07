@@ -694,3 +694,43 @@ button:active { filter: brightness(1.12); }
   visibility: hidden !important;
   pointer-events: none !important;
 }
+
+
+/* Route mode: reserve a clean, uncluttered navigation canvas. */
+body.route-active .bottom .cats,
+body.route-active .bottom .search { display: none !important; }
+body.route-active .bottom { pointer-events: none; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+body.route-active #routebar { bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30; }
+body.route-active .mid { bottom: calc(150px + env(safe-area-inset-bottom)); }
+body.route-active #hud { gap: 8px; }
+body.route-active #hud .tools { display: grid; grid-template-columns: repeat(3, 44px); gap: 6px; }
+body.route-active #hud .tools .tool { width: 44px; height: 42px; border-radius: 13px; }
+body.route-active #maneuver { min-height: 66px; padding: 10px 12px; }
+body.route-active #journey { padding: 10px 12px; }
+#detail { max-height: min(72vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
+.detail-photo { margin: 12px 0 4px; }
+.detail-photo[hidden] { display: none !important; }
+.detail-photo img { display: block; width: 100%; height: clamp(130px, 26vh, 210px); object-fit: cover; border-radius: 16px; background: #101a28; }
+.detail-photo figcaption { margin-top: 5px; color: var(--muted); font-size: .65rem; line-height: 1.3; overflow-wrap: anywhere; }
+#hits { max-height: min(36vh, 300px); overscroll-behavior: contain; }
+#hits .row { min-height: 66px; touch-action: manipulation; }
+#routebar .acts button { min-width: 0; white-space: nowrap; }
+@media (max-height: 700px) {
+  #hud { gap: 6px; }
+  #hud .tools { display: grid; grid-template-columns: repeat(3, 40px); gap: 5px; }
+  #hud .tools .tool { width: 40px; height: 38px; }
+  #maneuver { padding: 8px 10px; min-height: 58px; }
+  #maneuver .ic { width: 38px; height: 38px; }
+  #journey { padding: 8px 10px; }
+  .mid { bottom: calc(142px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 360px) {
+  #hud { padding-left: 8px; padding-right: 8px; }
+  #hud .brand { max-width: calc(100vw - 160px); padding: 9px 10px; }
+  #hud .brand .k { font-size: .5rem; }
+  #hud .brand .t { max-width: 115px; font-size: .82rem; }
+  #hud .tools { display: grid; grid-template-columns: repeat(3, 38px); gap: 5px; }
+  #hud .tools .tool { width: 38px; height: 38px; }
+  #routebar { left: 8px; right: 8px; padding: 10px; }
+  #routebar button { padding: 8px 5px; font-size: .78rem; }
+}
