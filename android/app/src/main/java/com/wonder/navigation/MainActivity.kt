@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private var ttsReady = false
     private var activeDownloadId = -1L
     private var receiverRegistered = false
+    @Volatile private var trustedLocalPage = false
 
     private val locationPermission = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -172,6 +173,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         webView.webViewClient = object : WebViewClientCompat() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                trustedLocalPage = url?.startsWith("https://appassets.androidplatform.net/") == true
+            }
+            override fun onPageFinished(view: WebView?, url: String?) {
+                trustedLocalPage = url?.startsWith("https://appassets.androidplatform.net/") == true
+            }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 assetLoader.shouldInterceptRequest(request.url)
         }
@@ -184,8 +191,7 @@ class MainActivity : ComponentActivity() {
         if (useRemote) webView.loadUrl(remote) else webView.loadUrl("https://appassets.androidplatform.net/www/index.html")
     }
 
-    private fun isTrustedLocalPage(): Boolean =
-        this::webView.isInitialized && webView.url?.startsWith("https://appassets.androidplatform.net/") == true
+    private fun isTrustedLocalPage(): Boolean = trustedLocalPage
 
     private fun chooseFemaleVoice() {
         val engine = tts ?: return
@@ -280,6 +286,14 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
         } catch (_: Exception) {
             webView.evaluateJavascript("window.onNativeUpdateFailed && window.onNativeUpdateFailed()", null)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == "com.wonder.navigation.OPEN_UPDATES" && this::webView.isInitialized) {
+            webView.postDelayed({ webView.evaluateJavascript("window.openUpdateSheet && window.openUpdateSheet()", null) }, 450)
         }
     }
 
