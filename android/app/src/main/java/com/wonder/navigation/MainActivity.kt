@@ -30,10 +30,18 @@ import androidx.webkit.WebViewClientCompat
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
+    private var pendingGeoOrigin: String? = null
+    private var pendingGeoCallback: GeolocationPermissions.Callback? = null
 
     private val locationPermission = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { /* geolocation prompt retries after grant */ }
+    ) {
+        val granted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        pendingGeoCallback?.invoke(pendingGeoOrigin, granted, false)
+        pendingGeoCallback = null
+        pendingGeoOrigin = null
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,7 +83,7 @@ class MainActivity : ComponentActivity() {
         settings.databaseEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         settings.cacheMode = WebSettings.LOAD_DEFAULT
-        settings.userAgentString = settings.userAgentString + " WonderNavigation/1.4.4"
+        settings.userAgentString = settings.userAgentString + " WonderNavigation/1.5.1"
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         settings.setGeolocationEnabled(true)
         settings.builtInZoomControls = false
@@ -92,8 +100,21 @@ class MainActivity : ComponentActivity() {
                 origin: String?,
                 callback: GeolocationPermissions.Callback?,
             ) {
-                ensureLocationPermission()
-                callback?.invoke(origin, true, false)
+                val granted = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                ) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    ) == PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    callback?.invoke(origin, true, false)
+                } else {
+                    pendingGeoOrigin = origin
+                    pendingGeoCallback = callback
+                    ensureLocationPermission()
+                }
             }
 
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -109,8 +130,6 @@ class MainActivity : ComponentActivity() {
                 return assetLoader.shouldInterceptRequest(request.url)
             }
         }
-
-        ensureLocationPermission()
 
         val remote = BuildConfig.SERVER_URL.trim()
         val useRemote = remote.startsWith("https://") &&
