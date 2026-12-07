@@ -16,7 +16,7 @@
  <div class="wn4-report-tools"><strong>Nearby community reports</strong><button type="button" id="wn4Refresh">Refresh</button></div><div id="wn4List" class="wn4-list"><div class="wn4-empty">Loading reports…</div></div>
  <form id="wn4Form" class="wn4-form"><h3>Report a road issue</h3><div class="wn4-location"><span id="wn4Location">Report location: current GPS position</span><button type="button" id="wn4UseMyLocation">Use GPS</button><button type="button" id="wn4UseMapCenter">Use map centre</button></div>
  <input type="hidden" id="wn4Lat"/><input type="hidden" id="wn4Lon"/><label for="wn4Type">Report type</label><select id="wn4Type"><option value="pothole">Pothole</option><option value="flood">Flooding</option><option value="accident">Accident</option><option value="roadwork">Roadworks</option><option value="danger">Dangerous road</option><option value="traffic">Traffic disruption</option><option value="closure">Road closure</option></select>
- <label for="wn4Description">Short description (optional)</label><textarea id="wn4Description" maxlength="180" rows="2" placeholder="Keep it brief. Do not report while driving."></textarea><button type="submit" id="wn4Submit">Submit report</button><small>Reports are shared with other NovaNav users.</small></form>
+ <label for="wn4Description">Short description (optional)</label><textarea id="wn4Description" maxlength="180" rows="2" placeholder="Keep it brief. Do not report while driving."></textarea><button type="submit" id="wn4Submit">Submit report</button><small>Reports are shared with other NovaNav users. Community votes help confirm them, and each report expires automatically. Do not use community reports as official or emergency information.</small></form>
 </section></div>
 
 <script>
@@ -38,7 +38,7 @@
   <div class="title">NovaNav</div>
   <div class="sub">by Novera Technologies · DEV BUILD</div>
 </div>
-<div id="map" style="position:absolute;inset:0;width:100%;height:100%;z-index:1;background:#0b1526"></div>
+<div id="map"></div>
 <div id="map-vignette" aria-hidden="true"></div>
 <div id="map-loading">Loading map…</div>
 <div id="vignette"></div>
@@ -138,7 +138,7 @@
       <button type="button" id="btnCloseTimeline" class="timeline-close" aria-label="Close timeline">×</button>
     </header>
     <div id="timelineSteps" class="timeline-steps"></div>
-    <p class="timeline-footnote">Always follow road signs and local traffic rules.</p>
+    <p class="timeline-footnote">Instructions are based on the calculated route. Always follow road signs and local traffic rules.</p>
   </section>
 </div>
 <div id="overlay"><div class="panel glass" id="tutor"></div></div>
@@ -159,30 +159,39 @@
       <div class="field"><label>Navigation marker / vehicle display</label><select id="markerStyle"><option value="arrow">NovaNav Arrow</option><option value="sport">Sport Arrow</option><option value="car">3D Car</option><option value="compass">Compass</option><option value="pin">Pin</option></select></div>
       <div class="field"><label>Distance units</label><select id="units"><option value="km">Kilometers</option><option value="mi">Miles</option></select></div>
       <div class="field"><label>3D map tilt</label><input id="pitch" type="range" min="0" max="70" step="5" value="58"/><div class="hint" id="pitchVal">58°</div></div>
+      <div class="field"><label>Speed warning threshold (km/h above limit)</label><select id="speedWarningThreshold"><option value="3">3 km/h</option><option value="5">5 km/h</option><option value="6">6 km/h</option><option value="8">8 km/h</option><option value="10">10 km/h</option><option value="15">15 km/h</option></select></div>
+      <div class="field row-check"><label><input type="checkbox" id="speedWarningOn" checked/> Enable speed-limit warnings</label></div>
+      <div class="field row-check"><label><input type="checkbox" id="speedWarningSound" checked/> Warning sound</label></div>
+      <div class="field row-check"><label><input type="checkbox" id="speedWarningVibration" checked/> Short vibration</label></div>
       <div class="field"><label>Vehicle profile</label><select id="vehicleProfile"><option value="car">Car</option><option value="motorcycle">Motorcycle</option><option value="taxi">Taxi</option><option value="truck">Truck</option></select></div>
       <div class="field"><label>Fuel use (L / 100 km)</label><input id="fuelConsumption" type="number" min="3" max="30" step="0.1" value="8"/></div>
       <div class="field"><label>Fuel price (R / litre)</label><input id="fuelPriceZar" type="number" min="1" max="80" step="0.1" value="24.5"/></div>
       <div class="field"><label>Saved destinations</label><button type="button" class="btn btn-ghost" id="btnSetHomeHere" style="width:100%">Set current location as Home</button><button type="button" class="btn btn-ghost" id="btnSetWorkHere" style="width:100%;margin-top:8px">Set current location as Work</button></div>
     </section>
     <section class="settings-panel" data-panel="appearance">
-      <div class="field"><label>Map style</label><select id="mapStyle"><option value="dark">Night Drive</option><option value="liberty">Day Streets</option><option value="bright">Classic Bright</option></select></div>
+      <div class="field"><label>Map style</label><select id="mapStyle"><option value="dark">Night Drive</option><option value="night">Night Drive</option><option value="liberty">Day Streets</option><option value="bright">Classic Bright</option><option value="city3d">Dark 3D City</option></select></div>
       <div class="field row-check"><label><input type="checkbox" id="buildings3d" checked/> Show 3D buildings</label></div>
-      <div class="field"><label>Route color</label><select id="routeColor"><option value="#24d8ff">Nova Cyan</option><option value="#f0c35c">Amber Gold</option><option value="#6ecf9a">Mint</option></select></div>
-      <div class="field"><label>Interface color</label><select id="accentColor"><option value="#2bd6ff">Nova Cyan</option><option value="#e8b84a">Gold</option></select></div>
+      <div class="field row-check"><label><input type="checkbox" id="buildingLabels" checked/> Show building names (where mapped)</label></div>
+      <div class="field"><label>Route color</label><select id="routeColor"><option value="#24d8ff">Nova Cyan</option><option value="#f0c35c">Amber Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice Blue</option></select></div>
+      <div class="field"><label>Interface color</label><select id="accentColor"><option value="#2bd6ff">Nova Cyan</option><option value="#e8b84a">Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice</option></select></div>
+      <div class="field row-check"><label><input type="checkbox" id="autoNight" checked/> Prefer dark map at night</label></div>
     </section>
     <section class="settings-panel" data-panel="voice">
       <div class="field"><label>Navigation voice</label><select id="voiceSel"><option value="">System default</option></select></div>
+      <div class="field"><button type="button" class="btn btn-ghost" id="btnInstallVoice" style="width:100%">Open phone voice settings</button></div>
+      <div class="field"><label>Speech speed</label><input id="voiceRate" type="range" min="0.65" max="1.35" step="0.05" value="1"/></div>
       <div class="field row-check"><label><input type="checkbox" id="voiceOn" checked/> Speak turns & guidance</label></div>
       <div class="field row-check"><label><input type="checkbox" id="soundsOn" checked/> Interface and navigation sounds</label></div>
       <div class="field"><button type="button" class="btn btn-ghost" id="btnTestVoice" style="width:100%">Test navigation voice</button></div>
     </section>
     <section class="settings-panel" data-panel="privacy">
       <div class="field row-check"><label><input type="checkbox" id="locationHistoryOn" checked/> Save my timeline on this device</label></div>
+      <div class="field"><button type="button" class="btn btn-ghost" id="btnBackupExport" style="width:100%">Save backup to phone</button><button type="button" class="btn btn-ghost" id="btnBackupImport" style="width:100%;margin-top:8px">Restore backup from phone</button></div>
     </section>
     <section class="settings-panel" data-panel="about">
       <div class="about-card" id="diagCard"><strong>Diagnostics</strong><span id="diagInfo">Loading…</span></div>
-      <div class="about-card"><strong>NovaNav</strong><span id="aboutBuild">DEV BUILD</span><small>NovaNav by Novera Technologies</small></div>
-      <div class="about-card"><strong>Novera Technologies</strong><span>Parent company</span></div>
+      <div class="about-card"><strong>NovaNav</strong><span id="aboutBuild">DEV BUILD</span><small>NovaNav by Novera Technologies · Map data © OpenStreetMap / Esri</small></div>
+      <div class="about-card"><strong>Novera Technologies</strong><span>Parent company</span><small>Package ID: com.wonder.navigation</small></div>
     </section>
     <button type="button" class="btn btn-accent close" id="btnCloseSettings">Save & close</button>
   </div>
@@ -217,10 +226,11 @@
       .then(function(){return load('wn-nav-seq.js').catch(function(){});})
       .then(function(){return load('wn-features.js').catch(function(){});})
       .then(function(){return load('wn-novanav-brand.js').catch(function(){});})
+      .then(function(){return load('wn-search-fix.js').catch(function(){});})
       .catch(function(error){
         window.__wnKillSplash&&window.__wnKillSplash();
         var e=document.getElementById('status');
-        if(e)e.textContent='Map engine could not load. Check internet and reinstall latest APK.';
+        if(e)e.textContent='Map engine could not load. Check your internet connection and restart the app.';
         console.error('[NovaNav] Startup failed:', error);
       });
   }
