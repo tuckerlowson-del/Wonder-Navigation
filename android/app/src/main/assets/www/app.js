@@ -378,6 +378,7 @@
       status(list.length + " places · " + cc.toUpperCase());
       sfx("ok");
     } catch (e) {
+      if (requestId !== searchRequestId) return;
       status("Search unavailable — check connection");
       el("hits").innerHTML = '<div class="row"><small>Network error.</small></div>';
       sfx("error");
@@ -456,6 +457,7 @@
       if (!r.ok) throw new Error("route failed");
       var j = await r.json();
       if (!j.routes || !j.routes[0]) throw new Error("no route");
+      await waitForMapStyle();
       var alts = j.routes.slice().sort(function(a,b){ return a.duration - b.duration; });
       var route = alts[0];
       session = { dest: dest, route: route, coords: route.geometry.coordinates, steps: route.legs[0].steps, distance: route.distance, duration: route.duration, startedAt: Date.now(), altIndex: 0, alts: alts, pendingReveal: true, currentStep: 0, _spoken: {} };
@@ -483,8 +485,28 @@
       }, 1400);
     } catch (e) { status("Routing failed — try again."); sfx("error"); }
   }
+  function waitForMapStyle() {
+    if (!map) return Promise.reject(new Error("Map is unavailable"));
+    if (map.isStyleLoaded()) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        map.off("idle", onIdle);
+        reject(new Error("Map style is still loading"));
+      }, 12000);
+      function onIdle() {
+        if (settled) return;
+        if (map.isStyleLoaded()) {
+          settled = true; clearTimeout(timer); resolve();
+        } else map.once("idle", onIdle);
+      }
+      map.once("idle", onIdle);
+    });
+  }
   function drawRoute(coords) {
-    if (!map) return;
+    if (!map || !map.isStyleLoaded()) return false;
     var src = map.getSource("route");
     var geo = { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } };
     if (src) src.setData(geo);
@@ -493,6 +515,7 @@
       map.addLayer({ id: "route-glow", type: "line", source: "route", paint: { "line-color": cfg.routeColor, "line-width": 14, "line-opacity": 0.25, "line-blur": 4 } });
       map.addLayer({ id: "route-line", type: "line", source: "route", paint: { "line-color": cfg.routeColor, "line-width": 6, "line-opacity": 0.95 } });
     }
+    return true;
   }
   function closeTimeline() {
     var sheet = el("timelineSheet");
