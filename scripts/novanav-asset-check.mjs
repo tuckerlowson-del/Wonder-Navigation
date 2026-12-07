@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Script } from "node:vm";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const www = resolve(root, "android/app/src/main/assets/www");
@@ -44,9 +45,9 @@ for (const entry of entries) {
   if (!entry.isFile() || !entry.name.endsWith(".js")) continue;
   const source = await readFile(resolve(www, entry.name), "utf8");
   // Compile without executing; this catches syntax errors in the shipped JS.
-  new Function(source);
+  new Script(source, { filename: entry.name });
 }
 const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
-for (const match of inlineScripts) new Function(match[1]);
+for (const [index, match] of inlineScripts.entries()) new Script(match[1], { filename: `index.html:inline-${index + 1}` });
 
 console.log("NovaNav Android asset integrity checks passed.");
