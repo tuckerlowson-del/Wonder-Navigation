@@ -1241,9 +1241,12 @@
   }
   bind("form", "onsubmit", function (e) { e.preventDefault(); search(el("q").value); });
   bind("btnClear", "onclick", function () { el("q").value = ""; el("hits").classList.remove("show"); });
-  el("cats") && el("cats").querySelectorAll("button").forEach(function (b) {
-    b.onclick = function () { search(b.getAttribute("data-q")); sfx("tap"); };
-  });
+  var categoryContainer = el("cats");
+  if (categoryContainer) {
+    categoryContainer.querySelectorAll("button").forEach(function (b) {
+      b.onclick = function () { search(b.getAttribute("data-q")); sfx("tap"); };
+    });
+  }
   function setSettingsTab(tab) {
     document.querySelectorAll(".settings-tab").forEach(function (button) { button.classList.toggle("active", button.dataset.tab === tab); });
     document.querySelectorAll(".settings-panel").forEach(function (panel) { panel.classList.toggle("active", panel.dataset.panel === tab); });
