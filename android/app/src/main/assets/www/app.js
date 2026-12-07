@@ -36,7 +36,10 @@
     voiceRate: S.voiceRate || 1, voiceURI: S.voiceURI || "", markerStyle: S.markerStyle || "arrow",
     locationHistoryOn: S.locationHistoryOn !== false,
     pitch: S.pitch != null ? S.pitch : 58, autoNight: S.autoNight !== false, tut: S.tut !== false,
-    buildings3d: S.buildings3d !== false, buildingLabels: S.buildingLabels !== false
+    buildings3d: S.buildings3d !== false, buildingLabels: S.buildingLabels !== false,
+    speedWarningOn: S.speedWarningOn !== false, speedWarningSound: S.speedWarningSound !== false,
+    speedWarningVibration: S.speedWarningVibration !== false, speedWarningThreshold: Number(S.speedWarningThreshold) || 6,
+    vehicleProfile: S.vehicleProfile || "car"
   };
   const save = () => { try { localStorage.setItem("wn_settings", JSON.stringify(cfg)); } catch (e) { console.warn("[Wonder Navigation] Settings could not be saved", e); } };
   const saveFavs = () => { try { localStorage.setItem("wn_favs", JSON.stringify(favs)); } catch (e) { console.warn("[Wonder Navigation] Favourites could not be saved", e); } };
@@ -310,6 +313,7 @@
     setPuck(lng, lat, heading);
     var sp = speed > 1.3 ? Math.round(speed * (cfg.units === "mi" ? 2.23694 : 3.6)) : 0;
     var se = el("speed"); if (se) se.textContent = String(sp);
+    if (window.__wnStage3UpdateSpeed) window.__wnStage3UpdateSpeed(speed, accuracy);
     var su = el("speedUnit"); if (su) su.textContent = cfg.units === "mi" ? "mph" : "km/h";
     var h = heading != null ? heading : map ? map.getBearing() : 0;
     var needle = el("needle"); if (needle) needle.style.transform = "translateX(-50%) rotate(" + h + "deg)";
@@ -395,9 +399,9 @@
   function placeDistance(item) { return fix ? metersBetween(fix.lng, fix.lat, +item.lon, +item.lat) : Infinity; }
   function sortNearbyFirst(list, raw) {
     return list.sort(function (a, b) {
-      var ra = placeRelevance(a, raw), rb = placeRelevance(b, raw);
-      if (ra !== rb && Math.max(ra, rb) >= 0.8) return rb - ra;
-      return placeDistance(a) - placeDistance(b) || rb - ra;
+      var da = placeDistance(a), db = placeDistance(b);
+      if (Math.abs(da - db) > 80) return da - db;
+      return placeRelevance(b, raw) - placeRelevance(a, raw) || da - db;
     });
   }
   function overpassPlace(element) {
@@ -411,7 +415,7 @@
   }
   async function searchLocalOpenStreetMap(raw, requestId) {
     if (!fix) return [];
-    var radius = 15000, lat = fix.lat, lon = fix.lng, filters = [];
+    var radius = 3000, lat = fix.lat, lon = fix.lng, filters = [];
     var categories = {
       fuel: ['["amenity"="fuel"]'], restaurant: ['["amenity"~"restaurant|fast_food",i]'], cafe: ['["amenity"="cafe"]'],
       parking: ['["amenity"="parking"]'], shop: ['["shop"]'], hospital: ['["amenity"~"hospital|clinic",i]', '["healthcare"]'],
@@ -483,7 +487,7 @@
       }).then(function (data) {
         return (data.features || []).map(photonPlace).filter(Boolean).filter(function (x) { return !cc || !x.address.country_code || x.address.country_code === cc; });
       }).catch(function (error) { console.warn("Photon search:", error); return []; });
-      var d = fix && !wide ? 0.10 : null;
+      var d = fix && !wide ? 0.027 : null;
       var viewbox = d != null ? "&viewbox=" + (fix.lng-d) + "," + (fix.lat+d) + "," + (fix.lng+d) + "," + (fix.lat-d) + "&bounded=1" : "";
       var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) + "&limit=25&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
       var nomPromise = fetch(nomUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6500) }).then(function (r) {
@@ -493,7 +497,7 @@
 
       function renderResults() {
         if (requestId !== searchRequestId) return;
-        if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 15000; });
+        if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 3000; });
         sortNearbyFirst(list, raw);
         if (!list.length) return;
         el("hits").innerHTML = list.slice(0, 30).map(function (item, i) {
@@ -524,14 +528,14 @@
         if (requestId !== searchRequestId) return;
         var before = list.length;
         mergePlaceResults(list, localResults);
-        if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 15000; });
+        if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 3000; });
         if (list.length) {
           if (!before) { recents.unshift({ q: raw, at: Date.now() }); saveRecents(); }
           renderResults();
-          status(list.length + (wide ? " results · wider search" : " nearby results · within 15 km"));
+          status(list.length + (wide ? " results · wider search" : " nearby results · within 3 km"));
           sfx("ok");
         } else {
-          el("hits").innerHTML = '<div class="row"><div class="title">No matching place found</div><small>' + (wide ? "Try a shorter name or a nearby landmark." : "No match within 15 km. Try a street name or search all areas.") + '</small>' +
+          el("hits").innerHTML = '<div class="row"><div class="title">No matching place found</div><small>' + (wide ? "Try a shorter name or a nearby landmark." : "No match within 3 km. Try a street name or search all areas.") + '</small>' +
             (!wide && fix ? '<button type="button" class="btn btn-accent" id="btnSearchWider" style="margin-top:10px">Search all areas</button>' : "") + "</div>";
           bind("btnSearchWider", "onclick", function () { search(raw, true); });
           status("No matching places found"); sfx("error");
@@ -1289,4 +1293,141 @@
   try { initMap(); } catch (e) { status("Map error"); hideMapLoading(); }
   setTimeout(function () { try { runStartupSequence(); } catch (e) { try { hideSplash(); } catch (x) {} } }, 300);
   setTimeout(function () { checkForUpdates(false); }, 2600);
+
+  // Stage 3 — driving intelligence. Never infer a speed limit when road data is absent.
+  var wn3 = { lastLimitAt: 0, lastLimitPoint: null, limitKmh: null, limitRoad: "", warningAt: 0, rerouteCount: 0, speedSamples: 0, speedTotal: 0, maxSpeed: 0 };
+  function wn3LimitNumber(value) {
+    var m = String(value || "").match(/^\s*(\d+(?:\.\d+)?)\s*(mph|km\/h|kph)?\s*$/i);
+    if (!m) return null;
+    var n = Number(m[1]); if (/mph/i.test(m[2] || "")) n *= 1.60934;
+    return n > 0 && n < 200 ? Math.round(n) : null;
+  }
+  async function wn3LookupLimit() {
+    if (!fix || Date.now() - wn3.lastLimitAt < 25000) return;
+    if (wn3.lastLimitPoint && metersBetween(wn3.lastLimitPoint.lng, wn3.lastLimitPoint.lat, fix.lng, fix.lat) < 120) return;
+    wn3.lastLimitAt = Date.now(); wn3.lastLimitPoint = { lng: fix.lng, lat: fix.lat };
+    try {
+      var q = '[out:json][timeout:8];way(around:120,' + fix.lat + ',' + fix.lng + ')["highway"]["maxspeed"];out center tags 40;';
+      var response = await fetch("https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(q), { signal: AbortSignal.timeout(9000) });
+      if (!response.ok) throw new Error("speed data unavailable");
+      var data = await response.json(), ways = (data.elements || []).map(function (w) {
+        var center = w.center || {};
+        return { limit: wn3LimitNumber(w.tags && w.tags.maxspeed), name: (w.tags && w.tags.name) || "", distance: center.lat != null ? metersBetween(fix.lng, fix.lat, center.lon, center.lat) : Infinity };
+      }).filter(function (w) { return w.limit != null; }).sort(function (a,b) { return a.distance-b.distance; });
+      if (ways.length && ways[0].distance < 350) { wn3.limitKmh = ways[0].limit; wn3.limitRoad = ways[0].name; }
+      else { wn3.limitKmh = null; wn3.limitRoad = ""; }
+      wn3RenderLimit();
+    } catch (e) { wn3.limitKmh = null; wn3RenderLimit(); }
+  }
+  function wn3RenderLimit() {
+    var node = el("speedLimitMeta"); if (!node) return;
+    if (wn3.limitKmh == null) { node.textContent = "Limit: unavailable"; node.classList.remove("over-limit"); return; }
+    var unit = cfg.units === "mi" ? "mph" : "km/h";
+    var shown = cfg.units === "mi" ? Math.round(wn3.limitKmh / 1.60934) : wn3.limitKmh;
+    node.textContent = "Limit " + shown + " " + unit + (wn3.limitRoad ? " · " + wn3.limitRoad : "");
+  }
+  function wn3Alert(speedKmh) {
+    if (!cfg.speedWarningOn || wn3.limitKmh == null || speedKmh <= wn3.limitKmh + cfg.speedWarningThreshold) return;
+    if (Date.now() - wn3.warningAt < 12000) return;
+    wn3.warningAt = Date.now();
+    var node = el("speedLimitMeta");
+    if (node) { node.textContent = Math.round(speedKmh - wn3.limitKmh) + " km/h above limit"; node.classList.add("over-limit"); }
+    if (cfg.speedWarningSound) sfx("error");
+    if (cfg.speedWarningVibration && navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} }
+    speak("Slow down, be cautious.");
+  }
+  window.__wnStage3UpdateSpeed = function (speedMps, accuracy) {
+    var speedKmh = Math.max(0, speedMps * 3.6);
+    if (session && !session.pendingReveal && speedKmh > 3) {
+      wn3.speedSamples++; wn3.speedTotal += speedKmh; wn3.maxSpeed = Math.max(wn3.maxSpeed, speedKmh);
+      session._wn3Stats = { samples: wn3.speedSamples, total: wn3.speedTotal, max: wn3.maxSpeed };
+    }
+    var stats = el("speedStats");
+    if (stats) {
+      var avg = wn3.speedSamples ? wn3.speedTotal / wn3.speedSamples : 0;
+      var cvt = function (v) { return Math.round(cfg.units === "mi" ? v / 1.60934 : v); };
+      var unit = cfg.units === "mi" ? "mph" : "km/h";
+      stats.textContent = session ? "Avg " + cvt(avg) + " · Max " + cvt(wn3.maxSpeed) + " " + unit : "GPS ±" + Math.round(accuracy) + " m";
+    }
+    if (wn3.limitKmh != null) wn3Alert(speedKmh);
+    wn3LookupLimit();
+    if (wn3.limitKmh == null) wn3RenderLimit();
+  };
+  var wn3RouteTo = routeTo;
+  routeTo = async function (dest) {
+    var previous = session;
+    await wn3RouteTo(dest);
+    if (!session) return;
+    if (!session.pendingReveal) {
+      session.startedAt = previous && previous.startedAt || Date.now();
+      if (previous && previous._wn3Stats) session._wn3Stats = previous._wn3Stats;
+      var alt = el("btnAltRoute");
+      if (alt) { alt.hidden = !(session.alts && session.alts.length > 1); alt.textContent = "Route 1/" + (session.alts || []).length; }
+    } else setTimeout(function () {
+      if (!session) return;
+      var alt = el("btnAltRoute");
+      if (alt) { alt.hidden = !(session.alts && session.alts.length > 1); alt.textContent = "Route 1/" + (session.alts || []).length; }
+    }, 1550);
+  };
+  function wn3SwitchRoute() {
+    if (!session || !session.alts || session.alts.length < 2) return;
+    session.altIndex = ((session.altIndex || 0) + 1) % session.alts.length;
+    var route = session.alts[session.altIndex];
+    session.route = route; session.coords = route.geometry.coordinates; session.steps = route.legs[0].steps;
+    session.distance = route.distance; session.duration = route.duration; session.currentStep = 0; session._spoken = {};
+    drawRoute(session.coords); renderTimeline();
+    el("routeSum").textContent = fmtDist(route.distance) + " · " + (session.dest.name || "Destination").split(",")[0];
+    el("eta").textContent = fmtDur(route.duration); el("jLeft").textContent = fmtDist(route.distance) + " left";
+    el("jEta").textContent = "ETA " + fmtDur(route.duration);
+    var alt = el("btnAltRoute"); if (alt) alt.textContent = "Route " + (session.altIndex + 1) + "/" + session.alts.length;
+    speak("Alternative route selected");
+  }
+  bind("btnAltRoute", "onclick", wn3SwitchRoute);
+  var wn3OnFix = onFix;
+  onFix = function (lng, lat, acc, heading, speed) {
+    wn3OnFix(lng, lat, acc, heading, speed);
+    if (!session || session.pendingReveal || !fix) return;
+    var coords = session.coords || [], nearest = Infinity;
+    for (var i = 0; i < coords.length; i += Math.max(1, Math.floor(coords.length / 120))) nearest = Math.min(nearest, metersBetween(fix.lng, fix.lat, coords[i][0], coords[i][1]));
+    if (nearest > 110) wn3.rerouteCount++; else wn3.rerouteCount = 0;
+    if (wn3.rerouteCount >= 3 && Date.now() - (session.lastRerouteAt || 0) > 30000) {
+      var destination = session.dest; session.lastRerouteAt = Date.now(); wn3.rerouteCount = 0;
+      status("You left the route · recalculating…"); routeTo(destination);
+    }
+  };
+  var wn3UpdateGuide = updateGuide;
+  updateGuide = function (lng, lat) {
+    wn3UpdateGuide(lng, lat);
+    if (!session || !session.steps) return;
+    var step = session.steps[session.currentStep || 0], intersections = step && step.intersections || [];
+    var lanes = intersections[0] && intersections[0].lanes || [];
+    var valid = lanes.filter(function (lane) { return lane.valid && lane.indications && lane.indications.length; });
+    if (valid.length) {
+      var hint = valid[0].indications.map(function (v) { return String(v).replace(/_/g, " "); }).join(" / ");
+      var textNode = el("maneuverText");
+      if (textNode && !/lane/i.test(textNode.textContent)) textNode.textContent += " · Use " + hint + " lane";
+    }
+  };
+  if (el("speedWarningThreshold")) el("speedWarningThreshold").value = String(cfg.speedWarningThreshold);
+  if (el("speedWarningOn")) el("speedWarningOn").checked = cfg.speedWarningOn;
+  if (el("speedWarningSound")) el("speedWarningSound").checked = cfg.speedWarningSound;
+  if (el("speedWarningVibration")) el("speedWarningVibration").checked = cfg.speedWarningVibration;
+  if (el("vehicleProfile")) el("vehicleProfile").value = cfg.vehicleProfile;
+  ["speedWarningThreshold","speedWarningOn","speedWarningSound","speedWarningVibration","vehicleProfile"].forEach(function (id) {
+    var node = el(id); if (!node) return;
+    node.addEventListener("change", function () {
+      cfg.speedWarningThreshold = Number(el("speedWarningThreshold").value) || 6;
+      cfg.speedWarningOn = el("speedWarningOn").checked; cfg.speedWarningSound = el("speedWarningSound").checked;
+      cfg.speedWarningVibration = el("speedWarningVibration").checked; cfg.vehicleProfile = el("vehicleProfile").value; save();
+    });
+  });
+  var wn3End = el("btnEnd") && el("btnEnd").onclick;
+  if (el("btnEnd") && wn3End) el("btnEnd").onclick = function () {
+    var avg = wn3.speedSamples ? wn3.speedTotal / wn3.speedSamples : 0, max = wn3.maxSpeed;
+    wn3End(); wn3.speedSamples = 0; wn3.speedTotal = 0; wn3.maxSpeed = 0; wn3.rerouteCount = 0;
+    var node = el("speedStats"); if (node) node.textContent = "Trip ended · Avg " + Math.round(avg) + " · Max " + Math.round(max) + " km/h";
+    var alt = el("btnAltRoute"); if (alt) alt.hidden = true;
+  };
+  wn3RenderLimit();
+
 })();

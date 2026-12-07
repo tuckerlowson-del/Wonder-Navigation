@@ -940,3 +940,10 @@ body.route-active #maneuver { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) {
   #detail, #routebar, #maneuver { animation: none !important; transition: none !important; }
 }
+
+/* Stage 3 driving telemetry */
+.speed-limit-meta{font-size:.58rem;line-height:1.25;color:#a8c4d8;max-width:116px;text-align:center;margin-top:3px}
+.speed-limit-meta.over-limit{color:#ff6868;font-weight:850}
+.speed-stats{font-size:.53rem;line-height:1.2;color:#91a2b2;max-width:116px;text-align:center;margin-top:2px}
+#btnAltRoute{min-height:42px;border:1px solid rgba(85,190,230,.35);border-radius:12px;padding:8px 10px;background:rgba(25,91,125,.2);color:#b8ecff;font-size:.72rem;font-weight:800}
+#btnAltRoute[hidden]{display:none!important}

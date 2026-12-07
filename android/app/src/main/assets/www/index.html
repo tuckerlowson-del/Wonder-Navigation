@@ -74,7 +74,7 @@
     <div class="speed-row">
       <div class="panel speed glass">
         <div class="v" id="speed">0</div>
-        <div class="u" id="speedUnit">km/h</div>
+        <div class="u" id="speedUnit">km/h</div><div class="speed-limit-meta" id="speedLimitMeta">Limit: checking…</div><div class="speed-stats" id="speedStats">GPS accuracy pending</div>
       </div>
       <div class="compass glass" id="compass" title="Heading">
         <div class="needle" id="needle"></div>
@@ -87,7 +87,7 @@
   <div class="eta" id="eta">—</div>
   <div class="sum" id="routeSum"></div>
   <div class="acts">
-    <button type="button" id="btnTimeline" class="timeline-open">Timeline</button>
+    <button type="button" id="btnTimeline" class="timeline-open">Timeline</button><button type="button" id="btnAltRoute" title="Switch alternative route" hidden>Alt route</button>
     <button type="button" id="btnOverview">Overview</button>
     <button type="button" class="end" id="btnEnd">End</button>
   </div>
@@ -150,6 +150,12 @@
       <div class="field"><label>Navigation marker / vehicle display</label><select id="markerStyle"><option value="arrow">Wonder Arrow</option><option value="sport">Sport Arrow</option><option value="car">3D Car</option><option value="compass">Compass</option><option value="pin">Pin</option></select></div>
       <div class="field"><label>Distance units</label><select id="units"><option value="km">Kilometers</option><option value="mi">Miles</option></select></div>
       <div class="field"><label>3D map tilt</label><input id="pitch" type="range" min="0" max="70" step="5" value="58"/><div class="hint" id="pitchVal">58°</div></div>
+      <div class="field"><label>Speed warning threshold (km/h above limit)</label><select id="speedWarningThreshold"><option value="3">3 km/h</option><option value="5">5 km/h</option><option value="6">6 km/h</option><option value="8">8 km/h</option><option value="10">10 km/h</option><option value="15">15 km/h</option></select></div>
+      <div class="field row-check"><label><input type="checkbox" id="speedWarningOn" checked/> Enable speed-limit warnings</label></div>
+      <div class="field row-check"><label><input type="checkbox" id="speedWarningSound" checked/> Warning sound</label></div>
+      <div class="field row-check"><label><input type="checkbox" id="speedWarningVibration" checked/> Short vibration</label></div>
+      <div class="field"><label>Vehicle profile</label><select id="vehicleProfile"><option value="car">Car</option><option value="motorcycle">Motorcycle</option><option value="taxi">Taxi</option><option value="truck">Truck</option></select></div>
+      <p class="settings-note">Speed limits use OpenStreetMap road data where a mapped limit exists. Missing data is shown as unavailable. Always follow posted road signs.</p>
       <div class="field"><label>Saved destinations</label><button type="button" class="btn btn-ghost" id="btnSetHomeHere" style="width:100%">Set current location as Home</button><button type="button" class="btn btn-ghost" id="btnSetWorkHere" style="width:100%;margin-top:8px">Set current location as Work</button></div>
       <p class="settings-note">The marker changes the vehicle symbol on the map. Route calculation currently uses the available driving route service.</p>
     </section>

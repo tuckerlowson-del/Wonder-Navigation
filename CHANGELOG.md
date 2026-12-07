@@ -1,3 +1,13 @@
+## DEV BUILD — Stage 3: Driving & navigation
+
+- Added GPS speed-limit lookup from mapped OpenStreetMap road tags; missing limits remain clearly unavailable.
+- Added configurable overspeed threshold, spoken warning, optional short sound and vibration.
+- Added average and maximum trip speed, GPS accuracy display, and local trip telemetry.
+- Added alternative-route switching, off-route detection and automatic recalculation.
+- Added lane hints when the router returns usable lane data.
+- Tightened nearby business search to 3 km, made distance the primary sort key, and narrowed the geocoder search area to prioritise close branches.
+- Speed-limit and lane data depend on local OpenStreetMap/router coverage; no unsupported values are invented.
+
 ## DEV BUILD — Phase 2: Places & discovery
 
 - Faster progressive nearby search, with local OpenStreetMap results added as they arrive.
