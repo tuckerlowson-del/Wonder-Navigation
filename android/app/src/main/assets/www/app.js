@@ -9,7 +9,7 @@
     vector: "https://tiles.openfreemap.org/styles/liberty",
     liberty: "https://tiles.openfreemap.org/styles/liberty",
     bright: "https://tiles.openfreemap.org/styles/bright",
-    city3d: "https://tiles.openfreemap.org/styles/liberty",
+    city3d: DARK_STYLE,
     demo: DARK_STYLE
   };
   const FALLBACK = [DARK_STYLE];
@@ -30,7 +30,7 @@
   let savedHome = readStored("wn_home", null);
   let savedWork = readStored("wn_work", null);
   const cfg = {
-    mapStyle: S.mapStyle || "bright", routeColor: S.routeColor || "#f0c35c",
+    mapStyle: S.mapStyle || "dark", routeColor: S.routeColor || "#f0c35c",
     accentColor: S.accentColor || "#e8b84a", units: S.units || "km",
     voiceOn: S.voiceOn !== false, soundsOn: S.soundsOn !== false,
     voiceRate: S.voiceRate || 1, voiceURI: S.voiceURI || "", markerStyle: S.markerStyle || "arrow",
@@ -356,7 +356,14 @@
       "cafe": "cafe OR coffee OR coffee shop",
       "parking": "parking OR car park OR parking lot",
       "shop": "supermarket OR shop OR mall OR store",
-      "hospital": "hospital OR clinic OR medical centre OR medical center"
+      "hospital": "hospital OR clinic OR medical centre OR medical center",
+      "pharmacy": "pharmacy OR chemist",
+      "supermarket": "supermarket OR grocery store",
+      "hotel": "hotel OR motel OR guest house",
+      "bank": "bank OR ATM",
+      "atm": "ATM OR cash machine",
+      "charging station": "electric vehicle charging station OR EV charger",
+      "ev charging": "electric vehicle charging station OR EV charger"
     };
     return map[q] || raw;
   }
@@ -408,7 +415,7 @@
     var categories = {
       fuel: ['["amenity"="fuel"]'], restaurant: ['["amenity"~"restaurant|fast_food",i]'], cafe: ['["amenity"="cafe"]'],
       parking: ['["amenity"="parking"]'], shop: ['["shop"]'], hospital: ['["amenity"~"hospital|clinic",i]', '["healthcare"]'],
-      pharmacy: ['["amenity"="pharmacy"]'], school: ['["amenity"="school"]'], hotel: ['["tourism"="hotel"]'],
+      pharmacy: ['["amenity"="pharmacy"]'], charge: ['["amenity"="charging_station"]'], "ev charging": ['["amenity"="charging_station"]'], school: ['["amenity"="school"]'], hotel: ['["tourism"="hotel"]'],
       bank: ['["amenity"="bank"]'], supermarket: ['["shop"="supermarket"]'], food: ['["amenity"~"restaurant|fast_food|cafe",i]'],
       "fast food": ['["amenity"="fast_food"]'], "gas station": ['["amenity"="fuel"]']
     };
@@ -424,11 +431,11 @@
         'nwr(around:' + radius + ',' + lat + ',' + lon + ')["operator"~"' + safe + '",i];'
       ];
     }
-    var query = "[out:json][timeout:18];(" + filters.join("") + ");out center tags 80;";
+    var query = "[out:json][timeout:10];(" + filters.join("") + ");out center tags 80;";
     var endpoints = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
     for (var i = 0; i < endpoints.length; i++) {
       try {
-        var response = await fetch(endpoints[i], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json" }, body: "data=" + encodeURIComponent(query) });
+        var response = await fetch(endpoints[i], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json" }, body: "data=" + encodeURIComponent(query), signal: AbortSignal.timeout(11000) });
         if (requestId !== searchRequestId) return [];
         if (!response.ok) continue;
         var payload = await response.json();
@@ -464,13 +471,13 @@
       return;
     }
     status(wide ? "Searching all areas…" : "Finding real places near you…");
-    el("hits").classList.add("show"); el("hits").innerHTML = "";
+    el("hits").classList.add("show"); el("hits").innerHTML = '<div class="row search-progress"><small>Finding places near you…</small></div>';
     el("routes").classList.remove("show"); el("detail").classList.remove("show"); sfx("search");
     try {
       var queryText = categoryQuery(raw), cc = userCountry || "za", list = [];
-      var localPromise = searchLocalOpenStreetMap(raw, requestId);
-      var photonUrl = "https://photon.komoot.io/api/?q=" + encodeURIComponent(queryText) + "&limit=40&lang=en" + (fix ? "&lat=" + fix.lat + "&lon=" + fix.lng : "");
-      var photonPromise = fetch(photonUrl, { headers: { Accept: "application/json" } }).then(function (r) {
+      var localPromise = searchLocalOpenStreetMap(raw, requestId).catch(function () { return []; });
+      var photonUrl = "https://photon.komoot.io/api/?q=" + encodeURIComponent(queryText) + "&limit=25&lang=en" + (fix ? "&lat=" + fix.lat + "&lon=" + fix.lng : "");
+      var photonPromise = fetch(photonUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6500) }).then(function (r) {
         if (!r.ok) throw new Error("Photon HTTP " + r.status);
         return r.json();
       }).then(function (data) {
@@ -478,34 +485,58 @@
       }).catch(function (error) { console.warn("Photon search:", error); return []; });
       var d = fix && !wide ? 0.10 : null;
       var viewbox = d != null ? "&viewbox=" + (fix.lng-d) + "," + (fix.lat+d) + "," + (fix.lng+d) + "," + (fix.lat-d) + "&bounded=1" : "";
-      var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) + "&limit=40&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
-      var nomPromise = fetch(nomUrl, { headers: { Accept: "application/json" } }).then(function (r) {
+      var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) + "&limit=25&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
+      var nomPromise = fetch(nomUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6500) }).then(function (r) {
         if (!r.ok) throw new Error("Nominatim HTTP " + r.status);
         return r.json();
       }).catch(function (error) { console.warn("Nominatim search:", error); return []; });
-      var results = await Promise.all([localPromise, photonPromise, nomPromise]);
+
+      function renderResults() {
+        if (requestId !== searchRequestId) return;
+        if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 15000; });
+        sortNearbyFirst(list, raw);
+        if (!list.length) return;
+        el("hits").innerHTML = list.slice(0, 30).map(function (item, i) {
+          var name = getPlaceName(item), country = (item.address && item.address.country) || "";
+          var tag = amenityLabel(item), distanceLabel = fix ? " · " + fmtDist(placeDistance(item)) : "";
+          var sourceLabel = item._overpass ? " · Nearby OSM" : "";
+          return '<button type="button" class="row" data-i="' + i + '"><div class="title">' + escapeHtml(name) + '</div><small>' + escapeHtml(item.display_name || "") + '</small><span class="tag">' + escapeHtml(tag) + (country ? " · " + escapeHtml(country) : "") + escapeHtml(distanceLabel + sourceLabel) + "</span></button>";
+        }).join("");
+        el("hits").querySelectorAll(".row[data-i]").forEach(function (btn) { btn.onclick = function () { openDetail(list[+btn.dataset.i]); sfx("tap"); }; });
+      }
+
+      // Render the fast global geocoders first. A slower Overpass response must not
+      // hold the entire search screen hostage.
+      var fastResults = await Promise.all([photonPromise, nomPromise]);
       if (requestId !== searchRequestId) return;
-      mergePlaceResults(list, results[0]); mergePlaceResults(list, results[1]); mergePlaceResults(list, results[2]);
-      if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 15000; });
-      if (!list.length && fix && !wide) {
-        el("hits").innerHTML = '<div class="row"><div class="title">No matching place found within 15 km</div><small>Try another name, or search farther away for a specific destination.</small><button type="button" class="btn btn-accent" id="btnSearchWider" style="margin-top:10px">Search all areas</button></div>';
-        bind("btnSearchWider", "onclick", function () { search(raw, true); });
-        status("No nearby match · wider search is available"); sfx("error"); return;
+      mergePlaceResults(list, fastResults[0]); mergePlaceResults(list, fastResults[1]);
+      if (list.length) {
+        recents.unshift({ q: raw, at: Date.now() }); saveRecents();
+        renderResults();
+        status(list.length + (wide ? " results · checking local map data…" : " nearby results · checking local map data…"));
+      } else {
+        el("hits").innerHTML = '<div class="row search-progress"><small>Checking nearby OpenStreetMap places…</small></div>';
+        status("Checking nearby places…");
       }
-      if (!list.length) {
-        el("hits").innerHTML = '<div class="row"><small>No matching places found. Try a street name, nearby landmark or shorter search.</small></div>';
-        status(""); sfx("error"); return;
-      }
-      sortNearbyFirst(list, raw);
-      recents.unshift({ q: raw, at: Date.now() }); saveRecents();
-      el("hits").innerHTML = list.slice(0, 30).map(function (item, i) {
-        var name = getPlaceName(item), country = (item.address && item.address.country) || "";
-        var tag = amenityLabel(item), distanceLabel = fix ? " · " + fmtDist(placeDistance(item)) : "";
-        var sourceLabel = item._overpass ? " · Nearby OSM" : "";
-        return '<button type="button" class="row" data-i="' + i + '"><div class="title">' + escapeHtml(name) + '</div><small>' + escapeHtml(item.display_name || "") + '</small><span class="tag">' + escapeHtml(tag) + (country ? " · " + escapeHtml(country) : "") + escapeHtml(distanceLabel + sourceLabel) + "</span></button>";
-      }).join("");
-      el("hits").querySelectorAll(".row[data-i]").forEach(function (btn) { btn.onclick = function () { openDetail(list[+btn.dataset.i]); sfx("tap"); }; });
-      status(list.length + (wide ? " results · wider search" : " nearby results · within 15 km")); sfx("ok");
+
+      // Add local OSM results when they arrive, without blocking the initial cards.
+      localPromise.then(function (localResults) {
+        if (requestId !== searchRequestId) return;
+        var before = list.length;
+        mergePlaceResults(list, localResults);
+        if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 15000; });
+        if (list.length) {
+          if (!before) { recents.unshift({ q: raw, at: Date.now() }); saveRecents(); }
+          renderResults();
+          status(list.length + (wide ? " results · wider search" : " nearby results · within 15 km"));
+          sfx("ok");
+        } else {
+          el("hits").innerHTML = '<div class="row"><div class="title">No matching place found</div><small>' + (wide ? "Try a shorter name or a nearby landmark." : "No match within 15 km. Try a street name or search all areas.") + '</small>' +
+            (!wide && fix ? '<button type="button" class="btn btn-accent" id="btnSearchWider" style="margin-top:10px">Search all areas</button>' : "") + "</div>";
+          bind("btnSearchWider", "onclick", function () { search(raw, true); });
+          status("No matching places found"); sfx("error");
+        }
+      });
     } catch (error) {
       if (requestId !== searchRequestId) return;
       console.error("[Wonder Navigation] Search failed:", error);
@@ -550,7 +581,7 @@
       for (var q = 0; q < queries.length; q++) {
         var endpoint = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(queries[q]) +
           "&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url&iiurlwidth=1000&format=json&origin=*";
-        var response = await fetch(endpoint, { headers: { Accept: "application/json" } });
+        var response = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
         if (!response.ok) continue;
         var data = await response.json();
         var pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
@@ -565,7 +596,7 @@
       // Wikipedia page thumbnails are a secondary fallback for well-known landmarks and businesses.
       var wiki = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(name + " " + area) +
         "&gsrnamespace=0&gsrlimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&origin=*";
-      var wr = await fetch(wiki, { headers: { Accept: "application/json" } });
+      var wr = await fetch(wiki, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
       if (wr.ok) {
         var wj = await wr.json(), wpages = wj && wj.query && wj.query.pages ? Object.values(wj.query.pages) : [];
         for (var w = 0; w < wpages.length; w++) {
@@ -573,7 +604,7 @@
         }
       }
       var openverseUrl = "https://api.openverse.org/v1/images/?q=" + encodeURIComponent(name + " " + area) + "&page_size=5&license=by,by-sa,cc0,pdm";
-      var or = await fetch(openverseUrl, { headers: { Accept: "application/json" } });
+      var or = await fetch(openverseUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
       if (or.ok) {
         var oj = await or.json(), results = oj.results || [];
         for (var oi = 0; oi < results.length; oi++) {
@@ -601,9 +632,11 @@
       tags.brand ? ["Brand", tags.brand] : null,
       tags.wheelchair ? ["Accessibility", tags.wheelchair] : null
     ].filter(Boolean);
-    el("detailMeta").innerHTML = '<div class="place-facts"><span class="place-source">OpenStreetMap data · ' + escapeHtml(vehicleLabel) + '</span>' +
+    var reviewQuery = name + " " + (item.display_name || "");
+    var reviewUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(reviewQuery);
+    el("detailMeta").innerHTML = '<div class="place-facts"><span class="place-source">Place details · OpenStreetMap</span>' +
       facts.map(function (fact) { return '<div class="place-fact"><b>' + escapeHtml(fact[0]) + '</b><span>' + escapeHtml(fact[1]) + '</span></div>'; }).join("") +
-      '<div class="place-reviews"><b>Reviews & ratings</b><span>Verified review data is not available from this map data source. No ratings are invented.</span></div></div>';
+      '<div class="place-reviews"><b>Ratings & reviews</b><span>Open the matching Google Maps listing to see its current public rating and visitor reviews. Wonder Navigation does not invent or display unverified scores.</span><a class="review-link" href="' + reviewUrl + '" target="_blank" rel="noopener noreferrer">See ratings & reviews ↗</a></div></div>';
     loadPlaceImage(item, token);
     el("detail").classList.add("show"); el("hits").classList.remove("show");
     var lng = +item.lon, lat = +item.lat;
@@ -1029,6 +1062,8 @@
         return layer.type === "symbol" && layer.layout && layer.layout["text-field"];
       });
       var beforeId = firstSymbol ? firstSymbol.id : undefined;
+      var heightExpr = ["coalesce", ["to-number", ["get", "render_height"], 0], ["to-number", ["get", "height"], 0], ["*", ["to-number", ["get", "building:levels"], 3], 3]];
+      var baseExpr = ["coalesce", ["to-number", ["get", "render_min_height"], 0], ["to-number", ["get", "min_height"], 0], 0];
       if (cfg.buildings3d && !map.getLayer("wn-buildings-3d")) {
         map.addLayer({
           id: "wn-buildings-3d",
@@ -1036,20 +1071,22 @@
           source: sourceId,
           "source-layer": "building",
           minzoom: 14,
-          filter: ["all", ["has", "render_height"], ["!=", ["get", "hide_3d"], true]],
+          filter: ["any", ["has", "render_height"], ["has", "height"], ["has", "building:levels"]],
           paint: {
             "fill-extrusion-color": [
-              "interpolate", ["linear"], ["get", "render_height"],
-              0, "#c9d1dc", 80, "#8e9bad", 220, "#65758e"
+              "interpolate", ["linear"], heightExpr,
+              0, "#263c58", 12, "#2c6880", 35, "#348f9a", 80, "#65b6a1", 150, "#b5a46b", 240, "#e2c77c"
             ],
-            "fill-extrusion-height": ["get", "render_height"],
-            "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-            "fill-extrusion-opacity": 0.88,
+            "fill-extrusion-height": heightExpr,
+            "fill-extrusion-base": baseExpr,
+            "fill-extrusion-opacity": 0.94,
             "fill-extrusion-vertical-gradient": true
           }
         }, beforeId);
       } else if (!cfg.buildings3d && map.getLayer("wn-buildings-3d")) {
         map.removeLayer("wn-buildings-3d");
+      } else if (map.getLayer("wn-buildings-3d")) {
+        map.setPaintProperty("wn-buildings-3d", "fill-extrusion-opacity", 0.94);
       }
       if (cfg.buildingLabels && !map.getLayer("wn-building-labels")) {
         map.addLayer({
@@ -1069,8 +1106,8 @@
           },
           paint: {
             "text-color": "#f7f8fb",
-            "text-halo-color": "rgba(16,24,36,0.9)",
-            "text-halo-width": 1.4
+            "text-halo-color": "rgba(16,24,36,0.95)",
+            "text-halo-width": 1.5
           }
         }, beforeId);
       } else if (!cfg.buildingLabels && map.getLayer("wn-building-labels")) {
@@ -1091,11 +1128,20 @@
       center: [28.0473, -26.2041],
       zoom: 12.5,
       pitch: cfg.pitch,
-      attributionControl: true
+      attributionControl: true,
+      fadeDuration: 0,
+      maxTileCacheSize: 96,
+      refreshExpiredTiles: false,
+      renderWorldCopies: false,
+      antialias: false
     });
     window.__wnMap = map;
     // The app has its own HUD controls; omit MapLibre's extra floating control panel.
     var mapReady = false;
+    map.on("style.load", function () {
+      applyMapVisuals();
+      if (session && session.coords) drawRoute(session.coords);
+    });
     map.on("load", function () {
       mapReady = true;
       hideMapLoading();

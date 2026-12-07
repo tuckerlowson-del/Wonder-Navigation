@@ -105,6 +105,11 @@
     <button type="button" data-q="parking">Parking</button>
     <button type="button" data-q="shop">Shop</button>
     <button type="button" data-q="hospital">Hospital</button>
+    <button type="button" data-q="pharmacy">Pharmacy</button>
+    <button type="button" data-q="supermarket">Supermarket</button>
+    <button type="button" data-q="hotel">Hotels</button>
+    <button type="button" data-q="charging station">EV charging</button>
+    <button type="button" data-q="atm">ATM</button>
   </div>
   <form class="panel search glass" id="form" autocomplete="off">
     <input id="q" type="search" placeholder="Search a place, business, street or address…" enterkeyhint="search"/>
@@ -149,7 +154,7 @@
       <p class="settings-note">The marker changes the vehicle symbol on the map. Route calculation currently uses the available driving route service.</p>
     </section>
     <section class="settings-panel" data-panel="appearance">
-      <div class="field"><label>Map style</label><select id="mapStyle"><option value="dark">Night Drive</option><option value="night">Night Drive</option><option value="liberty">Day Streets</option><option value="bright">Classic Bright</option><option value="city3d">3D City</option></select></div>
+      <div class="field"><label>Map style</label><select id="mapStyle"><option value="dark">Night Drive</option><option value="night">Night Drive</option><option value="liberty">Day Streets</option><option value="bright">Classic Bright</option><option value="city3d">Dark 3D City</option></select></div>
       <div class="field row-check"><label><input type="checkbox" id="buildings3d" checked/> Show 3D buildings</label></div>
       <div class="field row-check"><label><input type="checkbox" id="buildingLabels" checked/> Show building names (where mapped)</label></div>
       <p class="settings-note">3D buildings and names use OpenStreetMap building data. Coverage and height accuracy vary by area; some buildings will remain flat or unnamed.</p>
@@ -183,6 +188,7 @@
   </div>
 </div>
 <div class="panel detail glass" id="detail">
+  <div class="sheet-grab" aria-hidden="true"></div>
   <button type="button" class="close-x" id="btnCloseDetail">×</button>
   <div class="detail-type" id="detailType"></div>
   <h3 id="detailName"></h3>
@@ -193,7 +199,7 @@
   </figure>
   <div class="detail-meta" id="detailMeta"></div>
   <div class="detail-actions">
-    <button type="button" class="btn btn-accent" id="btnGoHere">Navigate</button>
+    <button type="button" class="btn btn-accent" id="btnGoHere">Start navigation</button>
     <button type="button" class="btn btn-ghost" id="btnFav">★ Save</button>
     <button type="button" class="btn btn-ghost" id="btnSetHome">Set Home</button>
     <button type="button" class="btn btn-ghost" id="btnSetWork">Set Work</button>
