@@ -45,7 +45,7 @@
   const el = (id) => document.getElementById(id);
   function bind(id, event, fn) { var n = el(id); if (n) n[event] = fn; }
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
-  let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", animId = 0, currentDetail = null, audioCtx = null;
+  let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", animId = 0, currentDetail = null, audioCtx = null, lastSfxAt = 0;
   let userCountry = "za";
   let detailImageToken = 0;
   let searchRequestId = 0;
@@ -55,6 +55,7 @@
   }
   applyAccent();
   function sfx(kind) {
+    lastSfxAt = Date.now();
     if (!cfg.soundsOn) return;
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -133,6 +134,7 @@
       function finish() { if (done) return; done = true; resolve(); }
       setTimeout(finish, 2500);
       try {
+        if (window.WonderNative && window.WonderNative.speak) { window.WonderNative.speak("Wonder Navigation", cfg.voiceURI || "", 0.92); setTimeout(finish, 1200); return; }
         if (!window.speechSynthesis) { finish(); return; }
         var u = new SpeechSynthesisUtterance("Wonder Navigation");
         u.rate = 0.92; u.pitch = 1.05;
@@ -225,7 +227,8 @@
     } catch (e) { console.warn("Voice list unavailable", e); }
   }
   if (window.speechSynthesis) { try { speechSynthesis.onvoiceschanged = fillVoices; } catch (e) {} }
-  setTimeout(fillVoices, 700);
+  setTimeout(fillVoices, 900);
+  setTimeout(fillVoices, 2600);
   function setPuck(lng, lat, heading) {
     if (!map) return;
     if (!marker) {
@@ -434,30 +437,58 @@
     if (!frame || !img) return;
     frame.hidden = true; img.removeAttribute("src");
     if (credit) credit.textContent = "";
-    var name = getPlaceName(item);
-    var address = item.address || {};
-    var area = address.city || address.town || address.suburb || address.state || "";
-    var query = [name, area].filter(Boolean).join(" ");
+    if (item.type === "coordinates") return;
+    var name = getPlaceName(item), address = item.address || {};
+    var area = address.suburb || address.city || address.town || address.state || "";
+    var brand = (item.extratags && (item.extratags.brand || item.extratags.operator)) || name;
+    var queries = [name + " " + area + " photo", brand + " " + (/(shell|bp|engen|total|astron)/i.test(brand) ? "petrol station" : "place") + " photo", name + " South Africa"];
+    function showImage(url, sourceTitle, sourceUrl) {
+      return new Promise(function (resolve) {
+        if (!url || token !== detailImageToken) { resolve(false); return; }
+        img.onload = function () {
+          if (token === detailImageToken) {
+            frame.hidden = false;
+            if (credit) {
+              credit.replaceChildren(document.createTextNode("Photo: "));
+              var link = document.createElement("a"); link.href = sourceUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
+              link.textContent = sourceTitle || "Image source"; credit.appendChild(link);
+            }
+            resolve(true);
+          } else resolve(false);
+        };
+        img.onerror = function () { img.removeAttribute("src"); resolve(false); };
+        img.src = url;
+      });
+    }
     try {
-      var endpoint = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(query + " photo") +
-        "&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=1000&format=json&origin=*";
-      var response = await fetch(endpoint, { headers: { Accept: "application/json" } });
-      if (!response.ok) return;
-      var data = await response.json();
-      var pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
-      var page = pages.find(function (p) { return p.imageinfo && p.imageinfo[0] && (p.imageinfo[0].thumburl || p.imageinfo[0].url); });
-      if (!page || token !== detailImageToken) return;
-      var info = page.imageinfo[0];
-      img.onload = function () { if (token === detailImageToken) frame.hidden = false; };
-      img.onerror = function () { frame.hidden = true; };
-      img.src = info.thumburl || info.url;
-      if (credit) {
-        credit.replaceChildren(document.createTextNode("Photo: Wikimedia Commons · "));
-        var sourceLink = document.createElement("a");
-        sourceLink.href = "https://commons.wikimedia.org/wiki/" + encodeURIComponent((page.title || "").replace(/ /g, "_"));
-        sourceLink.target = "_blank"; sourceLink.rel = "noopener noreferrer";
-        sourceLink.textContent = (page.title || "Contributor image").replace(/^File:/, "");
-        credit.appendChild(sourceLink);
+      var direct = item.extratags && (item.extratags.image || item.extratags.wikimedia_commons);
+      if (direct && /^https?:\/\//i.test(direct)) {
+        if (await showImage(direct, "OpenStreetMap image link", direct)) return;
+      }
+      for (var q = 0; q < queries.length; q++) {
+        var endpoint = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(queries[q]) +
+          "&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url&iiurlwidth=1000&format=json&origin=*";
+        var response = await fetch(endpoint, { headers: { Accept: "application/json" } });
+        if (!response.ok) continue;
+        var data = await response.json();
+        var pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
+        for (var p = 0; p < pages.length; p++) {
+          var page = pages[p], info = page.imageinfo && page.imageinfo[0];
+          if (!info) continue;
+          var title = (page.title || "Wikimedia Commons image").replace(/^File:/, "");
+          var source = "https://commons.wikimedia.org/wiki/" + encodeURIComponent((page.title || "").replace(/ /g, "_"));
+          if (await showImage(info.thumburl || info.url, title, source)) return;
+        }
+      }
+      // Wikipedia page thumbnails are a secondary fallback for well-known landmarks and businesses.
+      var wiki = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(name + " " + area) +
+        "&gsrnamespace=0&gsrlimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&origin=*";
+      var wr = await fetch(wiki, { headers: { Accept: "application/json" } });
+      if (wr.ok) {
+        var wj = await wr.json(), wpages = wj && wj.query && wj.query.pages ? Object.values(wj.query.pages) : [];
+        for (var w = 0; w < wpages.length; w++) {
+          if (wpages[w].thumbnail && await showImage(wpages[w].thumbnail.source, wpages[w].title || "Wikipedia image", "https://en.wikipedia.org/wiki/" + encodeURIComponent((wpages[w].title || "").replace(/ /g, "_")))) return;
+        }
       }
     } catch (e) { console.warn("[Wonder Navigation] Place photo lookup failed:", e); }
   }
@@ -828,7 +859,7 @@
         if (!session._spoken[sk]) {
           session._spoken[sk] = true;
           speak(band.phrase);
-          sfx("turn");
+          sfx(isArrival ? "arrive" : "turn");
         }
         break;
       }
@@ -883,7 +914,7 @@
   el("cats") && el("cats").querySelectorAll("button").forEach(function (b) {
     b.onclick = function () { search(b.getAttribute("data-q")); sfx("tap"); };
   });
-  bind("btnSettings", "onclick", function () { el("settings").classList.add("show"); sfx("settings"); });
+  bind("btnSettings", "onclick", function () { fillVoices(); el("settings").classList.add("show"); sfx("settings"); });
   function syncSettingsUI() {
     el("mapStyle").value = cfg.mapStyle;
     if (el("markerStyle")) el("markerStyle").value = cfg.markerStyle;
@@ -970,6 +1001,10 @@
     map.fitBounds(b, { padding: 80, duration: 1000 });
   });
   renderSavedShortcuts();
+  document.addEventListener("click", function (event) {
+    var button = event.target && event.target.closest ? event.target.closest("button") : null;
+    if (button && !button.disabled && Date.now() - lastSfxAt > 100) sfx("tap");
+  });
   try { initMap(); } catch (e) { status("Map error"); hideMapLoading(); }
   setTimeout(function () { try { runStartupSequence(); } catch (e) { try { hideSplash(); } catch (x) {} } }, 300);
   setTimeout(function () { checkForUpdates(false); }, 2600);
