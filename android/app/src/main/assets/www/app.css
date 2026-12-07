@@ -1098,3 +1098,15 @@ body.route-active #maneuver { margin-top: 4px; }
 .diagnostic-sheet h3{margin:0;color:#f3f9ff}
 .diagnostic-sheet p{margin:0;color:#b8c8d5;font-size:.78rem;line-height:1.5}
 .diagnostic-sheet pre{flex:1;min-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:12px;background:rgba(2,10,18,.78);color:#d7e9f5;font: .72rem/1.55 ui-monospace,monospace}
+
+/* Emergency quick-access panel */
+.emergency-tool{font-size:.66rem!important;font-weight:900!important;letter-spacing:.02em;color:#fff!important;background:rgba(166,48,55,.95)!important;border:1px solid rgba(255,255,255,.22)!important}
+.emergency-sheet{position:fixed;left:12px;right:12px;top:calc(14px + env(safe-area-inset-top));z-index:76;padding:18px;border:1px solid rgba(255,130,130,.32);border-radius:20px;background:rgba(13,20,31,.98);box-shadow:0 16px 44px rgba(0,0,0,.5)}
+.emergency-sheet[hidden]{display:none!important}
+.emergency-sheet h3{margin:2px 0 8px;color:#fff}
+.emergency-note{color:#c6d3df;font-size:.75rem;line-height:1.45}
+.emergency-number{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;margin:8px 0;padding:10px 13px;border:1px solid rgba(255,255,255,.14);border-radius:13px;background:rgba(255,255,255,.07);color:#fff;text-align:left}
+.emergency-number strong{font-size:1.05rem;letter-spacing:.04em;color:#ffb6a8}
+.emergency-number span{font-size:.72rem;color:#e2eaf1;text-align:right}
+.emergency-sheet small{display:block;margin-top:10px;color:#9fb1c0;font-size:.68rem;line-height:1.5}
+.emergency-sheet a{color:#6edcff}
