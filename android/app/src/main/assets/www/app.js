@@ -1166,8 +1166,9 @@
       var bounds = new maplibregl.LngLatBounds();
       waypoints.forEach(function (point) { bounds.extend([point.lng, point.lat]); });
       map.fitBounds(bounds, { padding: { top: 150, right: 90, bottom: 190, left: 90 }, maxZoom: 16, duration: 900 });
+      var routeSession = session;
       setTimeout(function () {
-        if (!session) return;
+        if (!session || session !== routeSession) return;
         session.pendingReveal = false;
         el("eta").textContent = fmtDur(route.duration);
         el("routeSum").textContent = fmtDist(route.distance) + (stops.length ? " · via " + stops.length + " stops" : "") + " · " + finalDestination.name.split(",")[0];
