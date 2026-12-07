@@ -1,4 +1,4 @@
-import type { Incident, NavSession, Place } from "@/lib/nav/types";
+import type { Incident, Place } from "@/lib/nav/types";
 import { reportMeta } from "@/lib/nav/types";
 
 export type Intent =
