@@ -122,10 +122,11 @@
     <button type="button" data-q="atm">ATM</button>
   </div>
   <form class="panel search glass" id="form" autocomplete="off">
-    <input id="q" type="search" placeholder="Search a place, business, street or address…" enterkeyhint="search"/>
+    <input id="q" type="search" role="combobox" aria-autocomplete="list" aria-controls="searchSuggestions" aria-expanded="false" placeholder="Search a place, business, street or address…" enterkeyhint="search" autocomplete="off"/>
     <button type="button" class="clr" id="btnClear" hidden>×</button>
     <button type="submit" class="go" aria-label="Search">→</button>
   </form>
+  <div id="searchSuggestions" class="search-suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
   <div id="networkStatus" class="network-status" role="status" aria-live="polite" hidden></div>
   <div id="status"></div>
 </div>
