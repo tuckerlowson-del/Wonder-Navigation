@@ -328,6 +328,7 @@
   }
   async function search(q) {
     if (!q || !q.trim()) return;
+    var requestId = ++searchRequestId;
     status("Searching…"); el("hits").classList.add("show"); el("hits").innerHTML = "";
     el("routes").classList.remove("show"); el("detail").classList.remove("show");
     sfx("search");
@@ -343,14 +344,17 @@
       var url = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) +
         "&limit=15&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
       var r = await fetch(url, { headers: { Accept: "application/json" } });
+      if (requestId !== searchRequestId) return;
       if (!r.ok) throw new Error("search failed");
       var list = await r.json();
       if (!list.length) {
         url = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) +
           "&limit=15&addressdetails=1&extratags=1&namedetails=1" + viewbox;
         r = await fetch(url, { headers: { Accept: "application/json" } });
+        if (requestId !== searchRequestId) return;
         if (r.ok) list = await r.json();
       }
+      if (requestId !== searchRequestId) return;
       if (!list.length) { el("hits").innerHTML = '<div class="row"><small>No results in your area.</small></div>'; status(""); sfx("error"); return; }
       list.sort(function (a, b) {
         var ac = ((a.address && a.address.country_code) || "").toLowerCase() === cc ? 0 : 1;
@@ -401,7 +405,14 @@
       img.onload = function () { if (token === detailImageToken) frame.hidden = false; };
       img.onerror = function () { frame.hidden = true; };
       img.src = info.thumburl || info.url;
-      if (credit) credit.textContent = "Photo: Wikimedia Commons · " + (page.title || "Contributor image").replace(/^File:/, "");
+      if (credit) {
+        credit.replaceChildren(document.createTextNode("Photo: Wikimedia Commons · "));
+        var sourceLink = document.createElement("a");
+        sourceLink.href = "https://commons.wikimedia.org/wiki/" + encodeURIComponent((page.title || "").replace(/ /g, "_"));
+        sourceLink.target = "_blank"; sourceLink.rel = "noopener noreferrer";
+        sourceLink.textContent = (page.title || "Contributor image").replace(/^File:/, "");
+        credit.appendChild(sourceLink);
+      }
     } catch (e) { console.warn("[Wonder Navigation] Place photo lookup failed:", e); }
   }
   function openDetail(item) {
