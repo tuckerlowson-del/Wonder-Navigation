@@ -2,12 +2,23 @@ package com.wonder.navigation
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -17,28 +28,32 @@ import android.widget.FrameLayout
 import android.widget.ProgressBar
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.webkit.WebViewAssetLoader
-import java.util.concurrent.TimeUnit
 import androidx.webkit.WebViewClientCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 
-/**
- * Wonder Navigation shell.
- * Loads the embedded map UI from app assets (works offline for the shell;
- * map tiles / routing / search still need network).
- */
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var activeDownloadId = -1L
+    private var receiverRegistered = false
 
     private val locationPermission = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -48,6 +63,36 @@ class MainActivity : ComponentActivity() {
         pendingGeoCallback?.invoke(pendingGeoOrigin, granted, false)
         pendingGeoCallback = null
         pendingGeoOrigin = null
+    }
+
+    private val downloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (completedId != activeDownloadId) return
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            val query = DownloadManager.Query().setFilterById(completedId)
+            manager.query(query)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                    val status = if (statusIndex >= 0) cursor.getInt(statusIndex) else -1
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        val prefs = getSharedPreferences("wonder_navigation_updates", MODE_PRIVATE)
+                        runOnUiThread {
+                            if (this@MainActivity::webView.isInitialized) {
+                                webView.evaluateJavascript("window.onNativeUpdateDownloaded && window.onNativeUpdateDownloaded()", null)
+                            }
+                        }
+                    } else {
+                        runOnUiThread {
+                            if (this@MainActivity::webView.isInitialized) {
+                                webView.evaluateJavascript("window.onNativeUpdateFailed && window.onNativeUpdateFailed()", null)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -64,41 +109,36 @@ class MainActivity : ComponentActivity() {
             ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<ReleaseCheckWorker>(6, TimeUnit.HOURS).build(),
         )
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4102)
         }
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#05070a"))
+        tts = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                ttsReady = true
+                val za = tts?.setLanguage(Locale("en", "ZA")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                if (za < TextToSpeech.LANG_AVAILABLE) tts?.setLanguage(Locale.UK)
+                chooseFemaleVoice()
+            }
         }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val root = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.parseColor("#05070a")) }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
             visibility = View.VISIBLE
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                8,
-            )
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 8)
         }
         webView = WebView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-            setBackgroundColor(Color.parseColor("#05070a"))
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setBackgroundColor(android.graphics.Color.parseColor("#05070a"))
         }
         root.addView(webView)
         root.addView(progress)
         setContentView(root)
 
         val assetLoader = WebViewAssetLoader.Builder()
-            .addPathHandler(
-                "/",
-                WebViewAssetLoader.AssetsPathHandler(this),
-            )
+            .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
-
         val settings = webView.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -112,85 +152,148 @@ class MainActivity : ComponentActivity() {
         settings.displayZoomControls = false
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
-        settings.allowFileAccess = true
-        // Force GPU compositing so MapLibre canvas is not a black box
+        settings.allowFileAccess = false
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        webView.setBackgroundColor(Color.parseColor("#05070a"))
+        webView.setBackgroundColor(android.graphics.Color.parseColor("#05070a"))
+        webView.addJavascriptInterface(WonderBridge(), "WonderNative")
 
         webView.webChromeClient = object : WebChromeClient() {
-            override fun onGeolocationPermissionsShowPrompt(
-                origin: String?,
-                callback: GeolocationPermissions.Callback?,
-            ) {
-                val granted = ContextCompat.checkSelfPermission(
-                    this@MainActivity,
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                ) == PackageManager.PERMISSION_GRANTED ||
-                    ContextCompat.checkSelfPermission(
-                        this@MainActivity,
-                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                    ) == PackageManager.PERMISSION_GRANTED
-                if (granted) {
-                    callback?.invoke(origin, true, false)
-                } else {
+            override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
+                val granted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (granted) callback?.invoke(origin, true, false) else {
                     pendingGeoOrigin = origin
                     pendingGeoCallback = callback
                     ensureLocationPermission()
                 }
             }
-
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
             }
         }
-
         webView.webViewClient = object : WebViewClientCompat() {
-            override fun shouldInterceptRequest(
-                view: WebView,
-                request: WebResourceRequest,
-            ): WebResourceResponse? {
-                return assetLoader.shouldInterceptRequest(request.url)
-            }
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                assetLoader.shouldInterceptRequest(request.url)
         }
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        ContextCompat.registerReceiver(this, downloadReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        receiverRegistered = true
 
         val remote = BuildConfig.SERVER_URL.trim()
-        val useRemote = remote.startsWith("https://") &&
-            !remote.contains("example.invalid") &&
-            remote != "https://"
+        val useRemote = remote.startsWith("https://") && !remote.contains("example.invalid") && remote != "https://"
+        if (useRemote) webView.loadUrl(remote) else webView.loadUrl("https://appassets.androidplatform.net/www/index.html")
+    }
 
-        if (useRemote) {
-            webView.loadUrl(remote)
-        } else {
-            webView.loadUrl("https://appassets.androidplatform.net/www/index.html")
+    private fun isTrustedLocalPage(): Boolean =
+        this::webView.isInitialized && webView.url?.startsWith("https://appassets.androidplatform.net/") == true
+
+    private fun chooseFemaleVoice() {
+        val engine = tts ?: return
+        val voices = engine.voices.orEmpty().filter { it.locale.language == "en" }
+        val female = voices.firstOrNull { voice ->
+            voice.name.contains("female", true) || voice.features.any { it.contains("female", true) }
         }
+        if (female != null) engine.voice = female
     }
 
     private fun ensureLocationPermission() {
-        val need = arrayOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-        ).filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        val need = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (need.isNotEmpty()) locationPermission.launch(need.toTypedArray())
+    }
+
+    private inner class WonderBridge {
+        @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun getTtsVoices(): String {
+            if (!isTrustedLocalPage()) return "[]"
+            val voices = tts?.voices.orEmpty().filter { it.locale.language == "en" }
+                .sortedWith(compareByDescending<Voice> { it.name.contains("female", true) || it.features.any { f -> f.contains("female", true) } }.thenBy { it.name })
+            return JSONArray().apply {
+                voices.forEach { voice ->
+                    put(JSONObject().put("name", voice.name).put("locale", voice.locale.toLanguageTag())
+                        .put("female", voice.name.contains("female", true) || voice.features.any { it.contains("female", true) }))
+                }
+            }.toString()
         }
-        if (need.isNotEmpty()) {
-            locationPermission.launch(need.toTypedArray())
+        @JavascriptInterface fun speak(text: String, voiceName: String, rate: Float) {
+            if (!isTrustedLocalPage() || !ttsReady) return
+            runOnUiThread {
+                val engine = tts ?: return@runOnUiThread
+                val available = engine.voices.orEmpty()
+                val chosen = available.firstOrNull { it.name == voiceName } ?: available.firstOrNull {
+                    it.locale.language == "en" && (it.name.contains("female", true) || it.features.any { f -> f.contains("female", true) })
+                }
+                if (chosen != null) engine.voice = chosen
+                engine.setSpeechRate(rate.coerceIn(0.7f, 1.3f))
+                engine.speak(text.take(350), TextToSpeech.QUEUE_FLUSH, null, "wonder-nav-${System.currentTimeMillis()}")
+            }
+        }
+        @JavascriptInterface fun stopSpeech() { runOnUiThread { tts?.stop() } }
+        @JavascriptInterface fun hasDownloadedUpdate(): Boolean {
+            if (!isTrustedLocalPage()) return false
+            val name = getSharedPreferences("wonder_navigation_updates", MODE_PRIVATE).getString("downloaded_apk", null) ?: return false
+            return File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name).exists()
+        }
+        @JavascriptInterface fun downloadApk(url: String, fileName: String): Boolean {
+            if (!isTrustedLocalPage()) return false
+            val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
+            if (uri.scheme != "https" || uri.host != "github.com" || !uri.path.orEmpty().contains("/releases/download/")) return false
+            val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "Wonder-Navigation-update.apk" }
+            runOnUiThread {
+                try {
+                    val request = DownloadManager.Request(uri)
+                        .setTitle("Wonder Navigation update")
+                        .setDescription("Downloading $safeName")
+                        .setMimeType("application/vnd.android.package-archive")
+                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        .setDestinationInExternalFilesDir(this@MainActivity, Environment.DIRECTORY_DOWNLOADS, safeName)
+                    activeDownloadId = (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                    getSharedPreferences("wonder_navigation_updates", MODE_PRIVATE).edit().putString("downloaded_apk", safeName).apply()
+                } catch (_: Exception) {
+                    if (this@MainActivity::webView.isInitialized) webView.evaluateJavascript("window.onNativeUpdateFailed && window.onNativeUpdateFailed()", null)
+                }
+            }
+            return true
+        }
+        @JavascriptInterface fun installDownloadedUpdate(): Boolean {
+            if (!isTrustedLocalPage()) return false
+            runOnUiThread { installDownloadedApk() }
+            return true
         }
     }
 
-    @Deprecated("Deprecated in Java")
+    private fun installDownloadedApk() {
+        val name = getSharedPreferences("wonder_navigation_updates", MODE_PRIVATE).getString("downloaded_apk", null)
+        val file = name?.let { File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), it) }
+        if (file == null || !file.exists()) {
+            webView.evaluateJavascript("window.onNativeUpdateFailed && window.onNativeUpdateFailed()", null)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+        } catch (_: Exception) {
+            webView.evaluateJavascript("window.onNativeUpdateFailed && window.onNativeUpdateFailed()", null)
+        }
+    }
+
     override fun onBackPressed() {
-        if (this::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
+        if (this::webView.isInitialized && webView.canGoBack()) webView.goBack() else {
+            @Suppress("DEPRECATION") super.onBackPressed()
         }
     }
 
     override fun onDestroy() {
-        if (this::webView.isInitialized) {
-            webView.destroy()
-        }
+        if (receiverRegistered) runCatching { unregisterReceiver(downloadReceiver) }
+        tts?.stop()
+        tts?.shutdown()
+        if (this::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
 }
