@@ -170,7 +170,9 @@
       else renderTutor();
     };
   }
-  var ov = el("overlay");\n  if (cfg.tut) { if (ov) ov.classList.add("show"); renderTutor(); }\n  else if (ov) ov.classList.remove("show");
+  var ov = el("overlay");
+  if (cfg.tut) { if (ov) ov.classList.add("show"); renderTutor(); }
+  else if (ov) ov.classList.remove("show");
   function fmtDist(m) {
     if (m == null) return "";
     if (cfg.units === "mi") { var mi = m / 1609.34; return mi < 0.1 ? Math.round(m * 3.281) + " ft" : mi.toFixed(mi < 10 ? 1 : 0) + " mi"; }
@@ -298,7 +300,7 @@
     return map[q] || raw;
   }
   function escapeHtml(s) {
-    return String(s || "").replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">").replace(/"/g, """);
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\u0027/g, "&#39;");
   }
   async function search(q) {
     if (!q || !q.trim()) return;
@@ -518,7 +520,9 @@
     }
     var idx = best;
     if (bestD < 0.00035 && best + 1 < steps.length) idx = best + 1;
-    session.currentStep = idx;\n    updateTimelineProgress();\n    var step = steps[idx];
+    session.currentStep = idx;
+    updateTimelineProgress();
+    var step = steps[idx];
     if (!step) return;
     var dist = step.distance || 0;
     var type = (step.maneuver && step.maneuver.type) || "";
