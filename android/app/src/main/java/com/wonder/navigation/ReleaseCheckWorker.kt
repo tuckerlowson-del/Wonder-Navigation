@@ -23,7 +23,7 @@ object UpdateNotifications {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Notifies you when a new Wonder Navigation APK is available."
+                    description = "Notifies you when a new NovaNav APK is available."
                 },
             )
         }
