@@ -21,6 +21,7 @@ export type DriveState = {
     remainM: number;
     remainS: number;
     limit: number | null;
+    overLimit: number | null;
     off: number;
   } | null;
 };
@@ -148,21 +149,37 @@ export function useDrive() {
   }, [incidents, progress, route, session, settings.sfxEnabled, settings.sfxVolume, settings.voiceLang]);
 
   useEffect(() => {
-    if (!route || !progress || fix?.speedMps == null || session?.phase !== "drive" || session.preview) return;
+    if (!route || !progress || fix?.source !== "gps" || fix.speedMps == null || session?.phase !== "drive" || session.preview || fix.accuracy > 35) {
+      speeding.current = false;
+      return;
+    }
     const limit = route.maxspeeds[progress.seg];
-    if (limit == null) { speeding.current = false; return; }
+    if (limit == null || !Number.isFinite(limit) || limit <= 0) { speeding.current = false; return; }
     const kmh = fix.speedMps * 3.6;
-    if (kmh > limit + 6) {
+    const excess = Math.max(0, Math.round(kmh - limit));
+    if (excess > 6) {
       if (!speeding.current) {
         speeding.current = true;
         playSound("alert", settings.sfxEnabled, settings.sfxVolume * 0.65);
-        useNav.getState().pushAlert({ title: "Above the mapped limit", body: `${Math.round(kmh)} in a ${limit} zone from the route data. Limits can be missing or wrong.`, tone: "warn" });
+        if (settings.voiceEnabled) {
+          speak(settings.voiceLang === "af"
+            ? `Jy ry ${excess} kilometer per uur bo die spoedgrens. Ry stadiger en wees versigtig.`
+            : `You are going ${excess} kilometres per hour above the speed limit. Slow down, be cautious.`, voice());
+        }
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(180);
+        useNav.getState().pushAlert({
+          title: `${excess} km/h above the speed limit`,
+          body: `You are going ${excess} km/h above the mapped ${limit} km/h limit. Slow down, be cautious. Map limits may be missing or incorrect.`,
+          tone: "warn",
+        });
       }
-    } else if (kmh < limit) speeding.current = false;
-  }, [fix, progress, route, session, settings.sfxEnabled, settings.sfxVolume]);
+    } else if (kmh <= limit) {
+      speeding.current = false;
+    }
+  }, [fix, progress, route, session, settings.sfxEnabled, settings.sfxVolume, settings.voiceEnabled, settings.voiceLang]);
 
   const guide: DriveState["guide"] = route && progress && session?.phase === "drive"
-    ? { ...upcoming(route.steps, progress.along), remainM: Math.max(0, progress.total - progress.along), remainS: remainingSeconds(route.steps, progress.along), limit: route.maxspeeds[progress.seg] ?? null, off: progress.fromLine }
+    ? { ...upcoming(route.steps, progress.along), remainM: Math.max(0, progress.total - progress.along), remainS: remainingSeconds(route.steps, progress.along), limit: route.maxspeeds[progress.seg] ?? null, overLimit: fix?.source === "gps" && fix.speedMps != null && route.maxspeeds[progress.seg] != null ? Math.max(0, Math.round(fix.speedMps * 3.6 - route.maxspeeds[progress.seg]!)) : null, off: progress.fromLine }
     : null;
   return { route, guide };
 }
