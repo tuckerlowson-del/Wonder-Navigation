@@ -39,6 +39,11 @@ export function useDrive() {
   const speeding = useRef(false);
 
   const route: RouteOption | null = session?.routes.find((item) => item.id === session.selectedId) ?? session?.routes[0] ?? null;
+  const previewSessionId = session?.id;
+  const previewSessionPhase = session?.phase;
+  const previewSessionEnabled = session?.preview;
+  const previewSessionRevision = session?.revision;
+  const isPreviewDrive = previewSessionPhase === "drive" && previewSessionEnabled;
   const progress = route && fix && session?.phase === "drive" ? routeProgress(route.geometry, [fix.lng, fix.lat]) : null;
 
   useEffect(() => {
@@ -49,7 +54,7 @@ export function useDrive() {
   }, [session?.id, session?.revision]);
 
   useEffect(() => {
-    if (!session || session.phase !== "drive" || !session.preview || !route) return;
+    if (!isPreviewDrive || !route) return;
     let along = 0;
     let last = performance.now();
     let frame = 0;
@@ -76,7 +81,7 @@ export function useDrive() {
     };
     frame = requestAnimationFrame(tick);
     return () => { stop = true; cancelAnimationFrame(frame); };
-  }, [session?.id, session?.phase, session?.preview, session?.revision, route]);
+  }, [previewSessionId, previewSessionPhase, previewSessionEnabled, previewSessionRevision, isPreviewDrive, route]);
 
   useEffect(() => {
     if (!session || session.phase !== "drive" || !route || !progress) return;
