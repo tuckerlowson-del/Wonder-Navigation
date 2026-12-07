@@ -218,11 +218,8 @@
   function boot(){
     loadMapLibre()
       .then(function(){return load('sounds-intro.js').catch(function(){});})
-      .then(function(){return load('wn-patch.js').catch(function(){});})
-      .then(function(){return load('wn-map-boot.js').catch(function(){});})
+      .then(function(){return load('wn-map-provider.js');})
       .then(function(){return load('app.js');})
-      .then(function(){return load('wn-force-osm.js').catch(function(){});})
-      .then(function(){return load('wn-app-fix.js').catch(function(){});})
       .then(function(){return load('wn-nav-seq.js').catch(function(){});})
       .then(function(){return load('wn-features.js').catch(function(){});})
       .then(function(){return load('wn-novanav-brand.js').catch(function(){});})
