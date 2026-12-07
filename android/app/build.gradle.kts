@@ -11,8 +11,10 @@ android {
         applicationId = "com.wonder.navigation"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "DEV BUILD v1.5.0"
+        val devBuildVersion = (project.findProperty("devBuildVersion") as String?) ?: "1.5.0"
+        val devBuildCode = (project.findProperty("devBuildCode") as String?)?.toIntOrNull() ?: 10
+        versionCode = devBuildCode
+        versionName = "DEV BUILD v$devBuildVersion"
         val serverUrl = (project.findProperty("serverUrl") as String?) ?: ""
         buildConfigField("String", "SERVER_URL", "\"" + serverUrl + "\"")
     }
