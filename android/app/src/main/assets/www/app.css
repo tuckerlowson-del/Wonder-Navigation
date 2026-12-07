@@ -734,3 +734,7 @@ body.route-active #journey { padding: 10px 12px; }
   #routebar { left: 8px; right: 8px; padding: 10px; }
   #routebar button { padding: 8px 5px; font-size: .78rem; }
 }
+
+@media (min-width: 361px) {
+  body.route-active #hud .brand { max-width: calc(100vw - 180px); min-width: 0; }
+}
