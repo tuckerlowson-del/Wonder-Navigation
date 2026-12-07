@@ -56,7 +56,8 @@
       <div class="m" id="weather"></div>
     </div>
     <div class="tools">
-      <button type="button" id="btnSettings" class="tool" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.1.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.4l-.3-1.5a7.8 7.8 0 0 1-1.6-.9l-1.4.5-1.2-2.1 1.1-1a7.7 7.7 0 0 1 0-1.8l-1.1-1 1.2-2.1 1.4.5a7.8 7.8 0 0 1 1.6-.9l.3-1.5h2.4l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.2 2.1-1.1 1a7.7 7.7 0 0 1 0 1.8Z"/></svg></button>
+      <button type="button" id="btnEmergency" class="tool emergency-tool" title="Emergency numbers" aria-label="Emergency numbers">SOS</button>
+       <button type="button" id="btnSettings" class="tool" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.1.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.4l-.3-1.5a7.8 7.8 0 0 1-1.6-.9l-1.4.5-1.2-2.1 1.1-1a7.7 7.7 0 0 1 0-1.8l-1.1-1 1.2-2.1 1.4.5a7.8 7.8 0 0 1 1.6-.9l.3-1.5h2.4l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.2 2.1-1.1 1a7.7 7.7 0 0 1 0 1.8Z"/></svg></button>
       <button type="button" id="btnLocate" class="tool" title="My location" aria-label="My location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
       <button type="button" id="btnNorth" class="tool" title="North up" aria-label="North up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 6 16-6-4-6 4 6-16Z"/><path d="M12 3v12"/></svg></button>
       <button type="button" id="btnFollow" class="tool on" title="Follow" aria-label="Follow location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
@@ -129,6 +130,17 @@
   <div id="searchSuggestions" class="search-suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
   <div id="networkStatus" class="network-status" role="status" aria-live="polite" hidden></div>
   <div id="status"></div>
+</div>
+<div class="panel glass emergency-sheet" id="emergencySheet" role="dialog" aria-modal="true" aria-labelledby="emergencyTitle" hidden>
+  <button type="button" class="close-x" id="btnCloseEmergency" aria-label="Close emergency numbers">×</button>
+  <p class="timeline-eyebrow">SOUTH AFRICA</p>
+  <h3 id="emergencyTitle">Emergency numbers</h3>
+  <p class="emergency-note">Tap a number to open your phone dialer. Confirm the call yourself. NovaNav does not contact or dispatch emergency services.</p>
+  <button type="button" class="emergency-number" id="btnEmergency112"><strong>112</strong><span>General emergency from a mobile phone</span></button>
+  <button type="button" class="emergency-number" id="btnEmergency10111"><strong>10111</strong><span>Police emergency · SAPS</span></button>
+  <button type="button" class="emergency-number" id="btnEmergency10177"><strong>10177</strong><span>Ambulance / emergency medical response</span></button>
+  <p id="emergencyRegionNote" class="emergency-note" hidden>Emergency numbers for this region are not verified in NovaNav. Use your phone's emergency call option or local authorities.</p>
+  <small>Sources: <a href="https://www.saps.gov.za/services/cc_10111.php" target="_blank" rel="noopener noreferrer">SAPS 10111</a> · <a href="https://www.gov.za/sites/default/files/gcis_document/201506/38908gen650.pdf" target="_blank" rel="noopener noreferrer">South African numbering plan</a></small>
 </div>
 <div class="panel glass coordinate-sheet" id="coordinateSheet" role="dialog" aria-modal="true" aria-labelledby="coordinateTitle" hidden>
   <button type="button" class="close-x" id="btnCloseCoordinates" aria-label="Close coordinate inspector">×</button>
