@@ -56,7 +56,8 @@
       <div class="m" id="weather"></div>
     </div>
     <div class="tools">
-      <button type="button" id="btnEmergency" class="tool emergency-tool" title="Emergency numbers" aria-label="Emergency numbers">SOS</button>
+      <button type="button" id="btnRoutePlan" class="tool" title="Route plan" aria-label="Route plan">Stops</button>
+       <button type="button" id="btnEmergency" class="tool emergency-tool" title="Emergency numbers" aria-label="Emergency numbers">SOS</button>
        <button type="button" id="btnSettings" class="tool" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.1.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.4l-.3-1.5a7.8 7.8 0 0 1-1.6-.9l-1.4.5-1.2-2.1 1.1-1a7.7 7.7 0 0 1 0-1.8l-1.1-1 1.2-2.1 1.4.5a7.8 7.8 0 0 1 1.6-.9l.3-1.5h2.4l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.2 2.1-1.1 1a7.7 7.7 0 0 1 0 1.8Z"/></svg></button>
       <button type="button" id="btnLocate" class="tool" title="My location" aria-label="My location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
       <button type="button" id="btnNorth" class="tool" title="North up" aria-label="North up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 6 16-6-4-6 4 6-16Z"/><path d="M12 3v12"/></svg></button>
@@ -130,6 +131,17 @@
   <div id="searchSuggestions" class="search-suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
   <div id="networkStatus" class="network-status" role="status" aria-live="polite" hidden></div>
   <div id="status"></div>
+</div>
+<div class="panel glass route-stops-sheet" id="routeStopsSheet" role="dialog" aria-modal="true" aria-labelledby="routeStopsTitle" hidden>
+  <button type="button" class="close-x" id="btnCloseRouteStops" aria-label="Close route plan">×</button>
+  <p class="timeline-eyebrow">MULTI-STOP ROUTE</p>
+  <h3 id="routeStopsTitle">Your route plan</h3>
+  <p id="plannedStopsSummary">Add places from their detail cards. Drag stops to reorder, or use the arrows.</p>
+  <div id="plannedStopsList" class="planned-stops-list"></div>
+  <div class="detail-actions">
+    <button type="button" class="btn btn-ghost" id="btnClearPlannedStops">Clear plan</button>
+    <button type="button" class="btn btn-accent" id="btnStartPlannedRoute" disabled>Start route</button>
+  </div>
 </div>
 <div class="panel glass emergency-sheet" id="emergencySheet" role="dialog" aria-modal="true" aria-labelledby="emergencyTitle" hidden>
   <button type="button" class="close-x" id="btnCloseEmergency" aria-label="Close emergency numbers">×</button>
@@ -245,6 +257,7 @@
   <div class="detail-actions">
     <button type="button" class="btn btn-accent" id="btnGoHere">Start navigation</button>
     <button type="button" class="btn btn-ghost" id="btnFav">★ Save</button>
+    <button type="button" class="btn btn-ghost" id="btnAddStop">＋ Add stop</button>
     <button type="button" class="btn btn-ghost" id="btnSetHome">Set Home</button>
     <button type="button" class="btn btn-ghost" id="btnSetWork">Set Work</button>
     <button type="button" class="btn btn-ghost" id="btnCallPlace" hidden>Call</button>
