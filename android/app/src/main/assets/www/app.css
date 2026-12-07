@@ -738,3 +738,16 @@ body.route-active #journey { padding: 10px 12px; }
 @media (min-width: 361px) {
   body.route-active #hud .brand { max-width: calc(100vw - 180px); min-width: 0; }
 }
+
+
+#historyItems .history-item{display:flex;align-items:center;gap:10px;padding:12px 8px;border-bottom:1px solid var(--stroke-soft)}
+#historyItems .history-item button{flex:1;min-width:0;text-align:left;border:0;background:transparent;color:var(--text);padding:4px}
+#historyItems .history-item strong{display:block;font-size:.88rem}
+#historyItems .history-item small{display:block;color:var(--muted);font-size:.72rem;margin-top:3px;overflow-wrap:anywhere}
+#historyItems .history-empty{color:var(--muted);text-align:center;padding:22px 8px}
+#historySheet .timeline-sheet,#updateSheet .timeline-sheet{gap:12px}
+.update-status{min-height:54px;padding:14px;border-radius:15px;background:rgba(255,255,255,.05);color:var(--muted);font-size:.85rem;line-height:1.5}
+#updateSheet button{width:100%}#updateSheet button[hidden]{display:none!important}
+.detail-actions{flex-wrap:wrap}.detail-actions .btn{min-width:calc(50% - 6px)}
+#settings .field .btn{text-align:left}
+@media(max-width:390px){.cats button{padding:9px 11px}#historySheet .timeline-sheet,#updateSheet .timeline-sheet{padding:16px 13px 12px}}
