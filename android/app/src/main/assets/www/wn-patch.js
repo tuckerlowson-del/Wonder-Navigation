@@ -2,21 +2,20 @@
   try {
     if (typeof maplibregl === "undefined" || maplibregl.__wnWrapped) return;
 
-    // PURE free OpenStreetMap — no API key, works on every device
     var OSM_DARK = {
       version: 8,
-      name: "Wonder Night OSM",
+      name: "NovaNav Dark",
       sources: {
         osm: {
           type: "raster",
           tiles: [
-            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-            "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+            "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+            "https://tile.openstreetmap.de/{z}/{x}/{y}.png",
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           ],
           tileSize: 256,
-          attribution: "© OpenStreetMap",
+          attribution: "© OpenStreetMap © CARTO",
           maxzoom: 19
         }
       },
@@ -62,7 +61,6 @@
         var status = document.getElementById("status");
         if (status) status.textContent = "";
         try { map.resize(); } catch (e) {}
-        // Ensure we are not stuck at 0,0
         try {
           var c = map.getCenter();
           if (!c || (Math.abs(c.lng) < 0.01 && Math.abs(c.lat) < 0.01)) {
@@ -73,7 +71,7 @@
 
       map.on("error", function (event) {
         var error = event && event.error;
-        if (error) console.warn("[Wonder] Map error:", error.message || error);
+        if (error) console.warn("[NovaNav] Map error:", error.message || error);
       });
 
       if (typeof ResizeObserver !== "undefined") {
@@ -91,6 +89,6 @@
     Object.setPrototypeOf(WonderMap, OriginalMap);
     maplibregl.Map = WonderMap;
   } catch (error) {
-    console.error("[Wonder] Map setup failed:", error);
+    console.error("[NovaNav] Map setup failed:", error);
   }
 })();
