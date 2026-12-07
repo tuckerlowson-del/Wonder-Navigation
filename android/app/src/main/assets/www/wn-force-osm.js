@@ -1,33 +1,34 @@
 (function(){
   try {
-    var STYLE = window.__WN_OSM_DARK || {
+    // Never use Carto / MapTiler / Mapbox — they watermark or demand keys.
+    var STYLE = {
       version: 8,
-      name: "NovaNav Dark Multi",
+      name: "NovaNav Free Dark",
       sources: {
         esri_dark: {
           type: "raster",
           tiles: [
-            "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+            "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+            "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
           ],
           tileSize: 256,
-          attribution: "© Esri",
+          attribution: "Tiles © Esri",
           maxzoom: 16
         },
-        carto: {
+        esri_ref: {
           type: "raster",
           tiles: [
-            "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-            "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
+            "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
           ],
           tileSize: 256,
-          attribution: "© OpenStreetMap © CARTO",
-          maxzoom: 19
+          attribution: "Labels © Esri",
+          maxzoom: 16
         }
       },
       layers: [
         { id: "background", type: "background", paint: { "background-color": "#0b1526" } },
         { id: "esri_dark", type: "raster", source: "esri_dark", paint: { "raster-opacity": 1 } },
-        { id: "carto", type: "raster", source: "carto", paint: { "raster-opacity": 0.85 } }
+        { id: "esri_ref", type: "raster", source: "esri_ref", paint: { "raster-opacity": 0.95 } }
       ]
     };
     window.__WN_RASTER_DARK = STYLE;
@@ -70,16 +71,18 @@
           keys.forEach(function (k) {
             var t = src[k] && src[k].tiles;
             if (!t || !t.length) needs = true;
-            else if (t.some(function (u) { return /maptiler|mapbox|openfreemap/i.test(String(u)); })) needs = true;
+            else if (t.some(function (u) {
+              return /carto|maptiler|mapbox|openfreemap|stadia/i.test(String(u));
+            })) needs = true;
           });
-          if (needs || n === 1 || n === 4) force(m);
+          if (needs || n === 1 || n === 3 || n === 6) force(m);
           else hideLoading();
           try { m.resize(); } catch (e) {}
         } catch (e) { hideLoading(); }
-        if (n > 15) clearInterval(iv);
+        if (n > 18) clearInterval(iv);
       }
-      if (n > 40) clearInterval(iv);
-    }, 400);
+      if (n > 45) clearInterval(iv);
+    }, 350);
 
     setTimeout(hideLoading, 4000);
     setTimeout(hideLoading, 8000);
