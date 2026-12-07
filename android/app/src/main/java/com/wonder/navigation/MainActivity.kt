@@ -19,7 +19,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.core.app.ActivityCompat
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.webkit.WebViewAssetLoader
+import java.util.concurrent.TimeUnit
 import androidx.webkit.WebViewClientCompat
 
 /**
@@ -46,6 +53,21 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UpdateNotifications.createChannel(this)
+        WorkManager.getInstance(this).enqueueUniqueWork(
+            "wonder-navigation-release-check-now",
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<ReleaseCheckWorker>().build(),
+        )
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "wonder-navigation-release-check",
+            ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<ReleaseCheckWorker>(6, TimeUnit.HOURS).build(),
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4102)
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val root = FrameLayout(this).apply {
@@ -83,7 +105,7 @@ class MainActivity : ComponentActivity() {
         settings.databaseEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         settings.cacheMode = WebSettings.LOAD_DEFAULT
-        settings.userAgentString = settings.userAgentString + " WonderNavigation/1.5.1"
+        settings.userAgentString = settings.userAgentString + " WonderNavigation/" + packageManager.getPackageInfo(packageName, 0).versionName
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         settings.setGeolocationEnabled(true)
         settings.builtInZoomControls = false
