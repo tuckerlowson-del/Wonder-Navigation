@@ -6,7 +6,7 @@ async function hash(value){const bytes=await crypto.subtle.digest("SHA-256",new 
 export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname;
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
- if(path==="/health"&&request.method==="GET")return json({ok:true,service:"Wonder Navigation Reports",stage:4});
+ if(path==="/health"&&request.method==="GET")return json({ok:true,service:"NovaNav Community Reports",stage:4});
  if(path==="/reports"&&request.method==="GET"){
   const lat=Number(url.searchParams.get("lat")),lon=Number(url.searchParams.get("lon")),radius=Math.min(25000,Math.max(500,Number(url.searchParams.get("radius"))||10000));
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return json({error:"Valid lat and lon are required"},400);
