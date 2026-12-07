@@ -786,4 +786,4 @@ body.route-active #hud .tools .tool{width:42px;height:40px}
 }
 
 /* Bottom speedometer and compass cluster */
-.mid{left:12px;bottom:calc(104px + env(safe-area-inset-bottom))}.speed-row{align-items:center;gap:8px}.panel.speed{border:1px solid rgba(240,195,92,.34);box-shadow:0 8px 24px #0008}.compass{border-color:rgba(240,195,92,.38);box-shadow:0 8px 24px #0008}.wn-location-marker svg{display:block}@media(max-width:390px){.mid{left:8px;bottom:calc(100px + env(safe-area-inset-bottom))}}
+.mid{left:12px;bottom:calc(158px + env(safe-area-inset-bottom))}.speed-row{align-items:center;gap:8px}.panel.speed{border:1px solid rgba(240,195,92,.34);box-shadow:0 8px 24px #0008}.compass{border-color:rgba(240,195,92,.38);box-shadow:0 8px 24px #0008}.wn-location-marker svg{display:block}@media(max-width:390px){.mid{left:8px;bottom:calc(154px + env(safe-area-inset-bottom))}}
