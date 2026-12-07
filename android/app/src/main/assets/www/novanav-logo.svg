@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title desc">
+  <title id="title">NovaNav by Novera Technologies</title>
+  <desc id="desc">A modern navigation logo with a luminous blue road and location pin, Novera Technologies parent brand in the upper-right corner, and DEV BUILD at the bottom.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#071426"/>
+      <stop offset="1" stop-color="#101f3a"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#24d8ff"/>
+      <stop offset="1" stop-color="#4778ff"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="16" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1200" height="1200" rx="150" fill="url(#bg)"/>
+  <path d="M90 260 Q600 80 1110 260" fill="none" stroke="#25415f" stroke-width="3" opacity=".45"/>
+  <g transform="translate(0 8)">
+    <path d="M300 755 C390 690 430 610 480 525 C535 430 610 370 735 350" fill="none" stroke="#183e63" stroke-width="112" stroke-linecap="round"/>
+    <path d="M300 755 C390 690 430 610 480 525 C535 430 610 370 735 350" fill="none" stroke="url(#road)" stroke-width="74" stroke-linecap="round" filter="url(#glow)"/>
+    <path d="M300 755 C390 690 430 610 480 525 C535 430 610 370 735 350" fill="none" stroke="#e8f8ff" stroke-width="5" stroke-dasharray="24 28" stroke-linecap="round" opacity=".95"/>
+    <path d="M760 235 C660 235 580 315 580 415 C580 550 760 690 760 690 C760 690 940 550 940 415 C940 315 860 235 760 235Z" fill="#0b1830" stroke="#5ee4ff" stroke-width="18"/>
+    <circle cx="760" cy="415" r="67" fill="#2bd6ff"/>
+    <circle cx="760" cy="415" r="29" fill="#0b1830"/>
+  </g>
+  <g transform="translate(760 78)">
+    <rect x="0" y="0" width="360" height="104" rx="28" fill="#142944" stroke="#315273" stroke-width="2"/>
+    <path d="M34 70 L34 34 L58 57 L82 34 L82 70" fill="none" stroke="#56dfff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="105" y="48" fill="#f2f8ff" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" letter-spacing="1">NOVERA</text>
+    <text x="105" y="76" fill="#9eb8d2" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="600" letter-spacing="2.5">TECHNOLOGIES</text>
+  </g>
+  <text x="600" y="900" fill="#f5f9ff" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="118" font-weight="800" letter-spacing="2">NovaNav</text>
+  <text x="600" y="962" fill="#8fb6d7" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="600" letter-spacing="8">NAVIGATE WITH CONFIDENCE</text>
+  <rect x="440" y="1030" width="320" height="74" rx="37" fill="#163e61" stroke="#43cfff" stroke-width="2"/>
+  <text x="600" y="1078" fill="#dff8ff" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="800" letter-spacing="5">DEV BUILD</text>
+</svg>
