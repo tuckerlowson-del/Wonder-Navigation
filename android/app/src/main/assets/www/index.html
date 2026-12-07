@@ -96,6 +96,9 @@
   <div class="panel glass" id="hits"></div>
   <div class="panel glass" id="routes"></div>
   <div class="cats" id="cats">
+    <button type="button" id="btnHomeShortcut">⌂ Home</button>
+    <button type="button" id="btnWorkShortcut">▣ Work</button>
+    <button type="button" id="btnHistory">History</button>
     <button type="button" data-q="restaurant">Food</button>
     <button type="button" data-q="cafe">Cafe</button>
     <button type="button" data-q="fuel">Fuel</button>
@@ -125,6 +128,8 @@
   </section>
 </div>
 <div id="overlay"><div class="panel glass" id="tutor"></div></div>
+<div id="historySheet" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass" role="dialog" aria-modal="true" aria-labelledby="historyTitle"><header class="timeline-head"><div><p class="timeline-eyebrow">WONDER NAVIGATION · ON THIS DEVICE</p><h2 id="historyTitle">Your places & timeline</h2><p id="historySummary">Recent searches and saved journeys</p></div><button type="button" id="btnCloseHistory" class="timeline-close" aria-label="Close history">×</button></header><div id="historyItems" class="timeline-steps"></div><button type="button" id="btnClearHistory" class="btn btn-ghost">Clear history & timeline</button></section></div>
+<div id="updateSheet" class="timeline-overlay" aria-hidden="true"><section class="timeline-sheet glass update-sheet" role="dialog" aria-modal="true" aria-labelledby="updateTitle"><header class="timeline-head"><div><p class="timeline-eyebrow">WONDER STUDIOS · UPDATES</p><h2 id="updateTitle">Wonder Navigation update</h2><p id="updateSummary">Checking for the latest build…</p></div><button type="button" id="btnCloseUpdate" class="timeline-close" aria-label="Close update">×</button></header><div class="update-status" id="updateStatus">Checking GitHub releases…</div><button type="button" id="btnDownloadUpdate" class="btn btn-accent" disabled>Download update</button><button type="button" id="btnInstallUpdate" class="btn btn-ghost" hidden>Install downloaded update</button></section></div>
 <div id="settings">
   <div class="sheet">
   <h2>Settings</h2>
@@ -136,6 +141,10 @@
       <option value="liberty">Day Streets</option>
       <option value="bright">Classic Bright</option>
     </select>
+  </div>
+  <div class="field">
+    <label>Navigation marker</label>
+    <select id="markerStyle"><option value="arrow">Arrow</option><option value="car">Car</option><option value="compass">Compass</option><option value="pin">Pin</option></select>
   </div>
   <div class="field">
     <label>Route glow color</label>
@@ -187,6 +196,10 @@
   <div class="field row-check">
     <label><input type="checkbox" id="autoNight" checked/> Prefer dark map at night</label>
   </div>
+  <div class="field row-check"><label><input type="checkbox" id="locationHistoryOn" checked/> Save my timeline on this device</label></div>
+  <div class="field"><button type="button" class="btn btn-ghost" id="btnCheckUpdates" style="width:100%">Check for updates</button></div>
+  <div class="field"><button type="button" class="btn btn-ghost" id="btnTestVoice" style="width:100%">Test navigation voice</button></div>
+  <div class="field"><button type="button" class="btn btn-ghost" id="btnSetHomeHere" style="width:100%">Set current location as Home</button><button type="button" class="btn btn-ghost" id="btnSetWorkHere" style="width:100%;margin-top:7px">Set current location as Work</button></div>
   <div class="field row-check">
     <label><input type="checkbox" id="tutorialAgain"/> Show tutorial next launch</label>
   </div>
@@ -209,6 +222,8 @@
   <div class="detail-actions">
     <button type="button" class="btn btn-accent" id="btnGoHere">Navigate</button>
     <button type="button" class="btn btn-ghost" id="btnFav">★ Save</button>
+    <button type="button" class="btn btn-ghost" id="btnSetHome">Set Home</button>
+    <button type="button" class="btn btn-ghost" id="btnSetWork">Set Work</button>
   </div>
 </div>
 <script>
