@@ -575,71 +575,112 @@
   async function loadPlaceImage(item, token) {
     var frame = el("detailPhoto"), img = el("detailPhotoImg"), credit = el("detailPhotoCredit");
     if (!frame || !img) return;
-    frame.hidden = true; img.removeAttribute("src");
+    frame.hidden = true;
+    img.removeAttribute("src");
     if (credit) credit.textContent = "";
-    if (item.type === "coordinates") return;
-    var name = getPlaceName(item), address = item.address || {};
+    if (!item || item.type === "coordinates" || item.source === "Device location" || !navigator.onLine) return;
+
+    var name = getPlaceName(item);
+    var address = item.address || {};
     var area = address.suburb || address.city || address.town || address.state || "";
     var brand = (item.extratags && (item.extratags.brand || item.extratags.operator)) || name;
-    var queries = [name + (area ? " " + area : "") + " South Africa", name + " " + (address.city || address.town || "") + " location", brand + (area ? " " + area : "") + " business"];
-    function showImage(url, sourceTitle, sourceUrl) {
+    var tokens = [...new Set((String(brand) + " " + String(name)).toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ").split(/\s+/)
+      .filter(function (word) { return word.length >= 3 && !["the", "and", "shop", "store", "restaurant", "cafe", "coffee", "supermarket", "mall", "fuel", "station", "south", "africa", "limited"].includes(word); }))];
+    if (!tokens.length) return;
+    function matchesTitle(value) {
+      var normalized = String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ");
+      return tokens.some(function (word) { return normalized.includes(word); });
+    }
+    function plainText(value) {
+      var node = document.createElement("div");
+      node.innerHTML = String(value || "");
+      return (node.textContent || "").replace(/\s+/g, " ").trim();
+    }
+    function showImage(url, sourceTitle, sourceUrl, licenseText, creator, licenseUrl) {
       return new Promise(function (resolve) {
-        if (!url || token !== detailImageToken) { resolve(false); return; }
+        if (!url || token !== detailImageToken || !licenseText) { resolve(false); return; }
         img.onload = function () {
-          if (token === detailImageToken) {
-            frame.hidden = false;
-            if (credit) {
-              credit.replaceChildren(document.createTextNode("Photo: "));
-              var link = document.createElement("a"); link.href = sourceUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
-              link.textContent = sourceTitle || "Image source"; credit.appendChild(link);
+          if (token !== detailImageToken) { resolve(false); return; }
+          frame.hidden = false;
+          if (credit) {
+            credit.replaceChildren(document.createTextNode("Photo: "));
+            var sourceLink = document.createElement("a");
+            sourceLink.href = sourceUrl;
+            sourceLink.target = "_blank";
+            sourceLink.rel = "noopener noreferrer";
+            sourceLink.textContent = sourceTitle || "Image source";
+            credit.appendChild(sourceLink);
+            credit.appendChild(document.createTextNode(" · " + licenseText + (creator ? " · " + creator : "")));
+            if (licenseUrl) {
+              credit.appendChild(document.createTextNode(" · "));
+              var licenseLink = document.createElement("a");
+              licenseLink.href = licenseUrl;
+              licenseLink.target = "_blank";
+              licenseLink.rel = "noopener noreferrer";
+              licenseLink.textContent = "license";
+              credit.appendChild(licenseLink);
             }
-            resolve(true);
-          } else resolve(false);
+          }
+          resolve(true);
         };
         img.onerror = function () { img.removeAttribute("src"); resolve(false); };
         img.src = url;
       });
     }
+
     try {
-      var direct = item.extratags && (item.extratags.image || item.extratags.wikimedia_commons);
-      if (direct && /^https?:\/\//i.test(direct)) {
-        if (await showImage(direct, "OpenStreetMap image link", direct)) return;
-      }
+      // Wikimedia Commons results are accepted only with a matching title and
+      // explicit reusable license metadata.
+      var queries = [brand + " " + area, name + " " + area].filter(Boolean);
       for (var q = 0; q < queries.length; q++) {
         var endpoint = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(queries[q]) +
-          "&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url&iiurlwidth=1000&format=json&origin=*";
-        var response = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
+          "&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1000&format=json&origin=*";
+        var response = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) });
         if (!response.ok) continue;
         var data = await response.json();
         var pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
         for (var p = 0; p < pages.length; p++) {
           var page = pages[p], info = page.imageinfo && page.imageinfo[0];
-          if (!info) continue;
+          if (!info || !matchesTitle(page.title)) continue;
+          var metadata = info.extmetadata || {};
+          var licenseText = plainText(metadata.LicenseShortName && metadata.LicenseShortName.value);
+          if (!/(CC0|CC BY(?:-SA)?|Public domain|PDM)/i.test(licenseText)) continue;
+          var creator = plainText(metadata.Artist && metadata.Artist.value || metadata.Credit && metadata.Credit.value);
           var title = (page.title || "Wikimedia Commons image").replace(/^File:/, "");
           var source = "https://commons.wikimedia.org/wiki/" + encodeURIComponent((page.title || "").replace(/ /g, "_"));
-          if (await showImage(info.thumburl || info.url, title, source)) return;
+          var licenseUrl = plainText(metadata.LicenseUrl && metadata.LicenseUrl.value);
+          if (await showImage(info.thumburl || info.url, title, source, licenseText, creator, licenseUrl)) return;
         }
       }
-      // Wikipedia page thumbnails are a secondary fallback for well-known landmarks and businesses.
-      var wiki = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(name + " " + area) +
-        "&gsrnamespace=0&gsrlimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&origin=*";
-      var wr = await fetch(wiki, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
-      if (wr.ok) {
-        var wj = await wr.json(), wpages = wj && wj.query && wj.query.pages ? Object.values(wj.query.pages) : [];
-        for (var w = 0; w < wpages.length; w++) {
-          if (wpages[w].thumbnail && await showImage(wpages[w].thumbnail.source, wpages[w].title || "Wikipedia image", "https://en.wikipedia.org/wiki/" + encodeURIComponent((wpages[w].title || "").replace(/ /g, "_")))) return;
+
+      // Openverse results are restricted to reusable licenses and must match
+      // at least one distinctive word from the actual place/brand name.
+      var openverseUrl = "https://api.openverse.org/v1/images/?q=" + encodeURIComponent(name + " " + area) +
+        "&page_size=10&license=by,by-sa,cc0,pdm";
+      var openverse = await fetch(openverseUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) });
+      if (openverse.ok) {
+        var openverseData = await openverse.json();
+        var results = openverseData.results || [];
+        for (var i = 0; i < results.length; i++) {
+          var photo = results[i];
+          if (!photo.thumbnail || !matchesTitle((photo.title || "") + " " + (photo.description || ""))) continue;
+          var license = String(photo.license || "").toUpperCase();
+          if (!["BY", "BY-SA", "CC0", "PDM"].includes(license)) continue;
+          var licenseName = license + (photo.license_version ? " " + photo.license_version : "");
+          if (await showImage(
+            photo.thumbnail,
+            photo.title || "Openverse image",
+            photo.foreign_landing_url || photo.url || "https://openverse.org/",
+            licenseName,
+            photo.creator || "",
+            photo.license_url || ""
+          )) return;
         }
       }
-      var openverseUrl = "https://api.openverse.org/v1/images/?q=" + encodeURIComponent(name + " " + area) + "&page_size=5&license=by,by-sa,cc0,pdm";
-      var or = await fetch(openverseUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
-      if (or.ok) {
-        var oj = await or.json(), results = oj.results || [];
-        for (var oi = 0; oi < results.length; oi++) {
-          var photo = results[oi];
-          if (photo.thumbnail && await showImage(photo.thumbnail, photo.title || "Openverse image", photo.foreign_landing_url || photo.url || "https://openverse.org/")) return;
-        }
-      }
-    } catch (e) { console.warn("[Wonder Navigation] Place photo lookup failed:", e); }
+    } catch (error) {
+      if (token === detailImageToken) console.warn("[NovaNav] Licensed place photo lookup failed:", error);
+    }
   }
   function placeAddress(item) {
     if (item && typeof item.display_name === "string" && item.display_name) return item.display_name;
