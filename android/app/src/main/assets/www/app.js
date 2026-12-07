@@ -640,15 +640,61 @@
       }
     } catch (e) { console.warn("[Wonder Navigation] Place photo lookup failed:", e); }
   }
+  function placeAddress(item) {
+    if (item && typeof item.display_name === "string" && item.display_name) return item.display_name;
+    if (item && typeof item.address === "string" && item.address) return item.address;
+    var address = item && item.address && typeof item.address === "object" ? item.address : {};
+    return [address.house_number, address.road, address.suburb, address.city || address.town || address.village, address.state, address.postcode]
+      .filter(Boolean).join(", ") || (item && Number.isFinite(+item.lat) ? Number(item.lat).toFixed(5) + ", " + Number(item.lng != null ? item.lng : item.lon).toFixed(5) : "Address unavailable");
+  }
+  function placeSnapshot(item) {
+    var lng = Number(item && (item.lon != null ? item.lon : item.lng));
+    var lat = Number(item && item.lat);
+    var tags = item && item.extratags && typeof item.extratags === "object" ? item.extratags : {};
+    return {
+      name: getPlaceName(item),
+      lat: lat,
+      lon: lng,
+      lng: lng,
+      display_name: placeAddress(item),
+      category: amenityLabel(item),
+      type: item && item.type || "saved",
+      address: item && item.address && typeof item.address === "object" ? item.address : {},
+      extratags: {
+        opening_hours: tags.opening_hours || "",
+        phone: tags.phone || tags["contact:phone"] || "",
+        website: tags.website || tags["contact:website"] || "",
+        cuisine: tags.cuisine || "",
+        brand: tags.brand || "",
+        wheelchair: tags.wheelchair || ""
+      },
+      source: item && item.source || "OpenStreetMap",
+      cachedAt: Date.now()
+    };
+  }
   function openDetail(item) {
-    if (!map) return;
+    if (!item) return;
     currentDetail = item;
     var token = ++detailImageToken;
     var name = getPlaceName(item);
     el("detailType").textContent = amenityLabel(item);
     el("detailName").textContent = name;
-    el("detailAddr").textContent = item.display_name;
+    el("detailAddr").textContent = placeAddress(item);
     var tags = item.extratags || {};
+    var phone = tags.phone || tags["contact:phone"] || "";
+    var websiteRaw = tags.website || tags["contact:website"] || "";
+    var callButton = el("btnCallPlace");
+    if (callButton) { callButton.hidden = !phone; callButton.dataset.phone = String(phone).replace(/[^0-9+]/g, ""); }
+    var websiteButton = el("btnWebsitePlace");
+    var websiteUrl = "";
+    if (websiteRaw) {
+      try {
+        var candidate = /^https?:\/\//i.test(websiteRaw) ? websiteRaw : "https://" + websiteRaw;
+        var parsed = new URL(candidate);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") websiteUrl = parsed.href;
+      } catch (error) { console.warn("[NovaNav] Ignoring invalid place website", error); }
+    }
+    if (websiteButton) { websiteButton.hidden = !websiteUrl; websiteButton.dataset.url = websiteUrl; }
     var facts = [
       tags.opening_hours ? ["Hours", tags.opening_hours] : null,
       tags.phone || tags["contact:phone"] ? ["Phone", tags.phone || tags["contact:phone"]] : null,
@@ -659,15 +705,17 @@
     ].filter(Boolean);
     var reviewQuery = name + " " + (item.display_name || "");
     var reviewUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(reviewQuery);
-    el("detailMeta").innerHTML = '<div class="place-facts"><span class="place-source">Place details · OpenStreetMap</span>' +
+    el("detailMeta").innerHTML = '<div class="place-facts"><span class="place-source">' + escapeHtml(item.source || "Place details · OpenStreetMap") + '</span>' +
       facts.map(function (fact) { return '<div class="place-fact"><b>' + escapeHtml(fact[0]) + '</b><span>' + escapeHtml(fact[1]) + '</span></div>'; }).join("") +
       '<div class="place-reviews"><b>Ratings & reviews</b><span>Open the matching Google Maps listing to see its current public rating and visitor reviews. NovaNav does not invent or display unverified scores.</span><a class="review-link" href="' + reviewUrl + '" target="_blank" rel="noopener noreferrer">See ratings & reviews ↗</a></div></div>';
     loadPlaceImage(item, token);
     el("detail").classList.add("show"); el("hits").classList.remove("show");
-    var lng = +item.lon, lat = +item.lat;
-    map.flyTo({ center: [lng, lat], zoom: 16, pitch: use3d ? cfg.pitch : 0, duration: 1200 });
-    if (window._tmpMarker) window._tmpMarker.remove();
-    window._tmpMarker = new maplibregl.Marker({ color: cfg.accentColor }).setLngLat([lng, lat]).addTo(map);
+    var lng = Number(item.lon != null ? item.lon : item.lng), lat = Number(item.lat);
+    if (map && Number.isFinite(lng) && Number.isFinite(lat)) {
+      map.flyTo({ center: [lng, lat], zoom: 16, pitch: use3d ? cfg.pitch : 0, duration: 1200 });
+      if (window._tmpMarker) window._tmpMarker.remove();
+      window._tmpMarker = new maplibregl.Marker({ color: cfg.accentColor }).setLngLat([lng, lat]).addTo(map);
+    }
   }
   bind("btnCloseDetail", "onclick", function () {
     el("detail").classList.remove("show");
@@ -680,11 +728,50 @@
   });
   bind("btnFav", "onclick", function () {
     if (!currentDetail) return;
-    favs.unshift({ name: getPlaceName(currentDetail), lat: +currentDetail.lat, lng: +currentDetail.lon, at: Date.now() });
-    saveFavs(); status("Saved to favourites"); sfx("ok");
+    var saved = placeSnapshot(currentDetail);
+    saved.at = Date.now();
+    favs.unshift(saved);
+    favs.splice(50);
+    saveFavs(); status("Saved with place details on this device"); sfx("ok");
   });
-  bind("btnSetHome", "onclick", function () { if (currentDetail) setSavedPlace("home", { name: getPlaceName(currentDetail), lat: currentDetail.lat, lon: currentDetail.lon }); });
-  bind("btnSetWork", "onclick", function () { if (currentDetail) setSavedPlace("work", { name: getPlaceName(currentDetail), lat: currentDetail.lat, lon: currentDetail.lon }); });
+  bind("btnSetHome", "onclick", function () { if (currentDetail) setSavedPlace("home", placeSnapshot(currentDetail)); });
+  bind("btnSetWork", "onclick", function () { if (currentDetail) setSavedPlace("work", placeSnapshot(currentDetail)); });
+  bind("btnCallPlace", "onclick", function () {
+    var phone = el("btnCallPlace").dataset.phone || "";
+    if (phone) window.location.href = "tel:" + phone;
+  });
+  bind("btnWebsitePlace", "onclick", function () {
+    var url = el("btnWebsitePlace").dataset.url || "";
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
+  });
+  bind("btnCopyAddress", "onclick", async function () {
+    var address = currentDetail ? placeAddress(currentDetail) : "";
+    if (!address) return;
+    try {
+      await navigator.clipboard.writeText(address);
+      status("Address copied");
+    } catch (error) {
+      var field = document.createElement("textarea");
+      field.value = address; field.setAttribute("readonly", "");
+      field.style.position = "fixed"; field.style.opacity = "0";
+      document.body.appendChild(field); field.select();
+      var copied = document.execCommand("copy");
+      field.remove();
+      status(copied ? "Address copied" : "Could not copy address on this device");
+    }
+    sfx("ok");
+  });
+  bind("btnSharePlace", "onclick", function () {
+    if (!currentDetail) return;
+    var address = placeAddress(currentDetail);
+    var url = "https://www.openstreetmap.org/?mlat=" + Number(currentDetail.lat).toFixed(6) +
+      "&mlon=" + Number(currentDetail.lon != null ? currentDetail.lon : currentDetail.lng).toFixed(6);
+    var message = getPlaceName(currentDetail) + " — " + address + "\n" + url;
+    if (window.WonderNative && window.WonderNative.shareText) window.WonderNative.shareText(message);
+    else if (navigator.share) navigator.share({ title: getPlaceName(currentDetail), text: message }).catch(function () {});
+    else status("Place sharing is unavailable on this device");
+    sfx("tap");
+  });
   bind("btnHomeShortcut", "onclick", function () { if (savedHome) routeTo(savedHome); else { status("Set Home in Settings or from a place card"); sfx("error"); } });
   bind("btnWorkShortcut", "onclick", function () { if (savedWork) routeTo(savedWork); else { status("Set Work in Settings or from a place card"); sfx("error"); } });
   bind("btnHistory", "onclick", openHistory);
