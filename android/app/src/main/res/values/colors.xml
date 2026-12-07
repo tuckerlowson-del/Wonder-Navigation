@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#05070a</color>
+    <color name="ic_launcher_background">#071426</color>
+    <color name="novanav_accent">#2bd6ff</color>
+    <color name="novanav_bg">#071426</color>
 </resources>
