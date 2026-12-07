@@ -554,6 +554,7 @@
     sfx("ok");
   });
   bind("btnTestVoice", "onclick", function () { lastSpoken = ""; speak("Hello. This is your Wonder Navigation voice guidance."); if (!window.WonderNative) status("Using your phone's available browser voice"); sfx("tap"); });
+  bind("btnInstallVoice", "onclick", function () { if (window.WonderNative && window.WonderNative.installTtsVoiceData) window.WonderNative.installTtsVoiceData(); else status("Install additional voices in your Android text-to-speech settings"); sfx("tap"); });
   bind("btnCheckUpdates", "onclick", function () { checkForUpdates(true); sfx("tap"); });
   bind("btnCloseUpdate", "onclick", closeUpdateSheet);
   if (el("updateSheet")) el("updateSheet").addEventListener("click", function (e) { if (e.target === el("updateSheet")) closeUpdateSheet(); });
