@@ -38,6 +38,7 @@ The repository has shown inconsistent version labels in different source files. 
 - The bundled Android `index.html` contains hardcoded **v1.5.0** labels in the splash and HUD.
 - `android/app/build.gradle.kts` has a fallback version of **1.5.0**.
 - The APK workflow updates the bundled HTML labels during its automatic version step.
+- The current APK workflow publishes to a fixed mutable tag named `apk-latest` with a generic release title, and uploads only the unversioned `Wonder-Navigation.apk` artifact even though it creates a versioned copy in the runner. This is not a proper versioned release history. Fix the workflow so each build publishes a unique version tag/release (for example `v1.5.15`) with a versioned APK asset, while also maintaining a clearly identified latest-download pointer if desired. Never overwrite the only historical versioned release.
 Audit the actual latest Git tag, GitHub Release, workflow run and APK metadata. Establish one authoritative version source and make the README, app UI, Gradle metadata, release title, tag and APK metadata agree. Never guess the latest build number.
 
 ---
