@@ -44,7 +44,11 @@ android {
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            if (stableSigningReady) {
+                signingConfig = signingConfigs.getByName("wonderStable")
+            } else {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 

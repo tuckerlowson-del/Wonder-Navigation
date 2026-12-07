@@ -115,6 +115,26 @@ jobs:
             --no-daemon \
             --stacktrace
 
+      - name: Build signed Play Store App Bundle
+        if: env.WONDER_KEYSTORE_FILE != ''
+        working-directory: android
+        run: |
+          gradle bundleRelease \
+            -PserverUrl="${{ steps.url.outputs.value }}" \
+            -PdevBuildVersion="${{ steps.version.outputs.build_version }}" \
+            -PdevBuildCode="${{ github.run_number }}" \
+            --no-daemon \
+            --stacktrace
+
+      - name: Upload Play Store App Bundle
+        if: env.WONDER_KEYSTORE_FILE != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wonder-Navigation-Play-Store-AAB
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Prepare single APK file
         run: |
           set -e
@@ -172,9 +192,17 @@ jobs:
           body: |
             **Wonder Navigation DEV BUILD v${{ steps.version.outputs.build_version }}**
 
-            Fresh build with:
-            - Free OSM dark map (no black map)
-            - Complete UI / HUD overhaul
+            Major navigation update:
+            - Nearby place discovery using OpenStreetMap Overpass radius queries, Photon geocoding and strict 15 km nearby filtering
+            - Search for streets and named destinations, with an explicit wider-area search when no local match is found
+            - Place information cards with available opening hours, phone, website, cuisine, accessibility tags and licensed photo attribution
+            - Clear disclosure when verified community reviews or ratings are unavailable; no invented ratings
+            - Settings reorganized into Navigation, Appearance, Voice, Privacy & Data, and About tabs
+            - Automatic What's New release notes when a newer build is detected
+            - Updated 3D-style vehicle marker and responsive HUD refinements
+            - OpenStreetMap attribution and third-party licensing information
+
+            **Data coverage note:** Place details depend on OpenStreetMap contributor coverage. Public geocoding and Overpass services have usage limits and are not a substitute for a contracted commercial places provider.
 
             Direct APK download below.
           files: |
