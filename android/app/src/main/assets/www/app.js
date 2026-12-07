@@ -9,6 +9,7 @@
     vector: "https://tiles.openfreemap.org/styles/liberty",
     liberty: "https://tiles.openfreemap.org/styles/liberty",
     bright: "https://tiles.openfreemap.org/styles/bright",
+    city3d: "https://tiles.openfreemap.org/styles/liberty",
     demo: DARK_STYLE
   };
   const FALLBACK = [DARK_STYLE];
@@ -34,7 +35,8 @@
     voiceOn: S.voiceOn !== false, soundsOn: S.soundsOn !== false,
     voiceRate: S.voiceRate || 1, voiceURI: S.voiceURI || "", markerStyle: S.markerStyle || "arrow",
     locationHistoryOn: S.locationHistoryOn !== false,
-    pitch: S.pitch != null ? S.pitch : 58, autoNight: S.autoNight !== false, tut: S.tut !== false
+    pitch: S.pitch != null ? S.pitch : 58, autoNight: S.autoNight !== false, tut: S.tut !== false,
+    buildings3d: S.buildings3d !== false, buildingLabels: S.buildingLabels !== false
   };
   const save = () => { try { localStorage.setItem("wn_settings", JSON.stringify(cfg)); } catch (e) { console.warn("[Wonder Navigation] Settings could not be saved", e); } };
   const saveFavs = () => { try { localStorage.setItem("wn_favs", JSON.stringify(favs)); } catch (e) { console.warn("[Wonder Navigation] Favourites could not be saved", e); } };
@@ -1015,6 +1017,69 @@
       }
     }
   }
+  function applyMapVisuals() {
+    if (!map || !map.isStyleLoaded()) return;
+    try {
+      var style = map.getStyle();
+      var sourceId = map.getSource("openmaptiles") ? "openmaptiles" : "wn-openmaptiles";
+      if (!map.getSource(sourceId)) {
+        map.addSource(sourceId, { type: "vector", url: "https://tiles.openfreemap.org/planet" });
+      }
+      var firstSymbol = (style.layers || []).find(function (layer) {
+        return layer.type === "symbol" && layer.layout && layer.layout["text-field"];
+      });
+      var beforeId = firstSymbol ? firstSymbol.id : undefined;
+      if (cfg.buildings3d && !map.getLayer("wn-buildings-3d")) {
+        map.addLayer({
+          id: "wn-buildings-3d",
+          type: "fill-extrusion",
+          source: sourceId,
+          "source-layer": "building",
+          minzoom: 14,
+          filter: ["all", ["has", "render_height"], ["!=", ["get", "hide_3d"], true]],
+          paint: {
+            "fill-extrusion-color": [
+              "interpolate", ["linear"], ["get", "render_height"],
+              0, "#c9d1dc", 80, "#8e9bad", 220, "#65758e"
+            ],
+            "fill-extrusion-height": ["get", "render_height"],
+            "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+            "fill-extrusion-opacity": 0.88,
+            "fill-extrusion-vertical-gradient": true
+          }
+        }, beforeId);
+      } else if (!cfg.buildings3d && map.getLayer("wn-buildings-3d")) {
+        map.removeLayer("wn-buildings-3d");
+      }
+      if (cfg.buildingLabels && !map.getLayer("wn-building-labels")) {
+        map.addLayer({
+          id: "wn-building-labels",
+          type: "symbol",
+          source: sourceId,
+          "source-layer": "building",
+          minzoom: 16,
+          filter: ["all", ["has", "name"], ["!=", ["get", "hide_3d"], true]],
+          layout: {
+            "text-field": ["coalesce", ["get", "name"], ["get", "name:en"]],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 16, 10, 19, 13],
+            "text-anchor": "center",
+            "text-max-width": 8,
+            "text-allow-overlap": false
+          },
+          paint: {
+            "text-color": "#f7f8fb",
+            "text-halo-color": "rgba(16,24,36,0.9)",
+            "text-halo-width": 1.4
+          }
+        }, beforeId);
+      } else if (!cfg.buildingLabels && map.getLayer("wn-building-labels")) {
+        map.removeLayer("wn-building-labels");
+      }
+    } catch (error) {
+      console.warn("[Wonder Navigation] 3D map visuals unavailable for this style:", error);
+    }
+  }
   function hideMapLoading() {
     var ml = el("map-loading"); if (ml) ml.classList.add("hide");
   }
@@ -1036,6 +1101,7 @@
       hideMapLoading();
       status("");
       try { map.resize(); } catch (e) {}
+      applyMapVisuals();
     });
     map.on("error", function (event) {
       var message = event && event.error && event.error.message ? event.error.message : "Unknown map error";
@@ -1086,6 +1152,8 @@
     el("voiceRate").value = String(cfg.voiceRate);
     el("autoNight").checked = cfg.autoNight;
     if (el("locationHistoryOn")) el("locationHistoryOn").checked = cfg.locationHistoryOn;
+    if (el("buildings3d")) el("buildings3d").checked = cfg.buildings3d;
+    if (el("buildingLabels")) el("buildingLabels").checked = cfg.buildingLabels;
     el("tutorialAgain").checked = cfg.tut;
     if (el("aboutBuild")) el("aboutBuild").textContent = (document.querySelector(".build-tag") || {}).textContent || "DEV BUILD";
   }
@@ -1101,6 +1169,11 @@
   bind("btnCloseSettings", "onclick", function () {
     var nextStyle = el("mapStyle").value;
     var styleChanged = nextStyle !== cfg.mapStyle;
+    var nextBuildings3d = el("buildings3d") ? el("buildings3d").checked : cfg.buildings3d;
+    var nextBuildingLabels = el("buildingLabels") ? el("buildingLabels").checked : cfg.buildingLabels;
+    var visualsChanged = nextBuildings3d !== cfg.buildings3d || nextBuildingLabels !== cfg.buildingLabels;
+    cfg.buildings3d = nextBuildings3d;
+    cfg.buildingLabels = nextBuildingLabels;
     cfg.mapStyle = nextStyle;
     cfg.markerStyle = el("markerStyle") ? el("markerStyle").value : cfg.markerStyle;
     cfg.locationHistoryOn = el("locationHistoryOn") ? el("locationHistoryOn").checked : cfg.locationHistoryOn;
@@ -1118,8 +1191,11 @@
     if (styleChanged && map) {
       map.setStyle(STYLES[cfg.mapStyle] || DARK_STYLE);
       map.once("style.load", function () {
+        applyMapVisuals();
         if (session && session.coords) drawRoute(session.coords);
       });
+    } else if (visualsChanged && map) {
+      applyMapVisuals();
     }
     if (map && map.getLayer("route-line")) {
       map.setPaintProperty("route-line", "line-color", cfg.routeColor);

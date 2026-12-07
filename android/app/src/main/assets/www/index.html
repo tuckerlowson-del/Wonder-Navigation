@@ -149,7 +149,10 @@
       <p class="settings-note">The marker changes the vehicle symbol on the map. Route calculation currently uses the available driving route service.</p>
     </section>
     <section class="settings-panel" data-panel="appearance">
-      <div class="field"><label>Map style</label><select id="mapStyle"><option value="dark">Night Drive</option><option value="night">Night Drive</option><option value="liberty">Day Streets</option><option value="bright">Classic Bright</option></select></div>
+      <div class="field"><label>Map style</label><select id="mapStyle"><option value="dark">Night Drive</option><option value="night">Night Drive</option><option value="liberty">Day Streets</option><option value="bright">Classic Bright</option><option value="city3d">3D City</option></select></div>
+      <div class="field row-check"><label><input type="checkbox" id="buildings3d" checked/> Show 3D buildings</label></div>
+      <div class="field row-check"><label><input type="checkbox" id="buildingLabels" checked/> Show building names (where mapped)</label></div>
+      <p class="settings-note">3D buildings and names use OpenStreetMap building data. Coverage and height accuracy vary by area; some buildings will remain flat or unnamed.</p>
       <div class="field"><label>Route color</label><select id="routeColor"><option value="#f0c35c">Amber Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice Blue</option><option value="#ff7a6e">Coral</option><option value="#c084fc">Violet</option><option value="#22d3ee">Cyan</option></select></div>
       <div class="field"><label>Interface color</label><select id="accentColor"><option value="#e8b84a">Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice</option><option value="#ff7a6e">Coral</option><option value="#c084fc">Violet</option></select></div>
       <div class="field row-check"><label><input type="checkbox" id="autoNight" checked/> Prefer dark map at night</label></div>

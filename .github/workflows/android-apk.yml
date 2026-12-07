@@ -166,9 +166,10 @@ jobs:
             Download **Wonder-Navigation.apk** below (direct file, not a zip).
 
             Changes in this build:
-            - Map locked to free OpenStreetMap dark tiles (no black screen / no API key)
-            - Full premium HUD + GUI overhaul (glass, neon gold, better tools)
-            - Default camera on Johannesburg while locating
+            - Stage 1: Maps & visuals — optional 3D building extrusion on vector map styles
+            - Building-name labels where OpenStreetMap building names are available
+            - New 3D City map preset, plus independent building and label toggles in Appearance settings
+            - 3D height and name coverage depends on OpenStreetMap data; missing data is not fabricated
 
             1. Uninstall the old app first
             2. Install this APK
@@ -192,17 +193,14 @@ jobs:
           body: |
             **Wonder Navigation DEV BUILD v${{ steps.version.outputs.build_version }}**
 
-            Major navigation update:
-            - Nearby place discovery using OpenStreetMap Overpass radius queries, Photon geocoding and strict 15 km nearby filtering
-            - Search for streets and named destinations, with an explicit wider-area search when no local match is found
-            - Place information cards with available opening hours, phone, website, cuisine, accessibility tags and licensed photo attribution
-            - Clear disclosure when verified community reviews or ratings are unavailable; no invented ratings
-            - Settings reorganized into Navigation, Appearance, Voice, Privacy & Data, and About tabs
-            - Automatic What's New release notes when a newer build is detected
-            - Updated 3D-style vehicle marker and responsive HUD refinements
-            - OpenStreetMap attribution and third-party licensing information
+            **Stage 1 — Maps & visuals**
+            - Optional 3D building extrusion using OpenFreeMap vector tiles and OpenStreetMap building-height attributes
+            - Building-name labels where names are present in the map data
+            - New 3D City preset in Appearance settings
+            - Independent toggles for 3D buildings and building-name labels
+            - Visual layers are reapplied after changing map styles
 
-            **Data coverage note:** Place details depend on OpenStreetMap contributor coverage. Public geocoding and Overpass services have usage limits and are not a substitute for a contracted commercial places provider.
+            **Coverage note:** 3D height and building-name coverage varies by location. The app does not invent missing building heights or names. Stage 1 will continue with satellite/hybrid, terrain, elevation, road-label and map-theme improvements in later updates.
 
             Direct APK download below.
           files: |
