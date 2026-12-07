@@ -288,7 +288,9 @@
       heading = speed > 2.5 && Number.isFinite(heading) && heading >= 0 ? heading : (previous ? previous.heading : null);
       fix = { lng: lng, lat: lat, acc: accuracy, heading: heading, speed: speed, at: Date.now() };
     }
-    if (cfg.locationHistoryOn && (!previous || (!stationaryNoise && moved >= 100 && Date.now() - (locationTimeline.length ? locationTimeline[locationTimeline.length - 1].at : 0) > 30000))) {
+    var lastTimelinePoint = locationTimeline.length ? locationTimeline[locationTimeline.length - 1] : null;
+    var distanceFromLastTimelinePoint = lastTimelinePoint ? metersBetween(lastTimelinePoint.lng, lastTimelinePoint.lat, lng, lat) : Infinity;
+    if (cfg.locationHistoryOn && (!lastTimelinePoint || (!stationaryNoise && distanceFromLastTimelinePoint >= 100 && Date.now() - lastTimelinePoint.at > 30000))) {
       locationTimeline.push({ lat: lat, lng: lng, at: Date.now() });
       if (locationTimeline.length > 500) locationTimeline.splice(0, locationTimeline.length - 500);
       saveTimeline();
@@ -532,6 +534,15 @@
   if (el("historySheet")) el("historySheet").addEventListener("click", function (e) { if (e.target === el("historySheet")) closeHistory(); });
   bind("btnSetHomeHere", "onclick", function () { if (fix) setSavedPlace("home", { name: "Home", lat: fix.lat, lng: fix.lng }); else status("Waiting for GPS location…"); });
   bind("btnSetWorkHere", "onclick", function () { if (fix) setSavedPlace("work", { name: "Work", lat: fix.lat, lng: fix.lng }); else status("Waiting for GPS location…"); });
+  bind("btnShareLocation", "onclick", function () {
+    if (!fix) { status("Waiting for your GPS location…"); sfx("error"); return; }
+    var link = "https://www.openstreetmap.org/?mlat=" + fix.lat.toFixed(6) + "&mlon=" + fix.lng.toFixed(6) + "#map=17/" + fix.lat.toFixed(6) + "/" + fix.lng.toFixed(6);
+    var message = "My current location: " + link;
+    if (window.WonderNative && window.WonderNative.shareText) window.WonderNative.shareText(message);
+    else if (navigator.share) navigator.share({ title: "My Wonder Navigation location", text: message }).catch(function () {});
+    else status("Location sharing is unavailable on this device");
+    sfx("ok");
+  });
   bind("btnTestVoice", "onclick", function () { lastSpoken = ""; speak("Hello. This is your Wonder Navigation voice guidance."); if (!window.WonderNative) status("Using your phone's available browser voice"); sfx("tap"); });
   bind("btnCheckUpdates", "onclick", function () { checkForUpdates(true); sfx("tap"); });
   bind("btnCloseUpdate", "onclick", closeUpdateSheet);
@@ -715,6 +726,7 @@
     list.replaceChildren();
     var groups = [
       { title: "Saved places", items: [savedHome && Object.assign({ kind: "saved", label: "Home" }, savedHome), savedWork && Object.assign({ kind: "saved", label: "Work" }, savedWork)].filter(Boolean) },
+      { title: "Favourites", items: favs.slice(0, 20).map(function (x) { return Object.assign({ kind: "favourite" }, x, { label: x.name || "Favourite" }); }) },
       { title: "Recent searches", items: recents.slice(0, 20).map(function (x) { return { kind: "search", label: x.q, at: x.at }; }) },
       { title: "Past journeys", items: tripHistory.slice(0, 20).map(function (x) { return Object.assign({ kind: "trip" }, x, { label: x.name || "Journey" }); }) },
       { title: "Location timeline", items: locationTimeline.slice(-30).reverse().map(function (x) { return Object.assign({ kind: "point", label: "Recorded location" }, x); }) }
@@ -734,8 +746,8 @@
         button.onclick = function () {
           closeHistory();
           if (item.kind === "search") { el("q").value = item.label; search(item.label); }
-          else if (item.lat != null && map) { map.flyTo({ center: [+item.lng, +item.lat], zoom: 16, duration: 850 }); }
           else if (item.kind === "trip" && item.lat != null) routeTo({ lat: +item.lat, lng: +item.lng, name: item.label });
+          else if (item.lat != null && map) map.flyTo({ center: [+item.lng, +item.lat], zoom: 16, duration: 850 });
           sfx("tap");
         };
         row.appendChild(button); list.appendChild(row);
