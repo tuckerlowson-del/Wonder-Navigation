@@ -29,7 +29,7 @@ android {
         applicationId = "com.wonder.navigation"
         minSdk = 26
         targetSdk = 35
-        val devBuildVersion = (project.findProperty("devBuildVersion") as String?) ?: "1.5.0"
+        val devBuildVersion = (project.findProperty("devBuildVersion") as String?) ?: "1.5.17"
         val devBuildCode = (project.findProperty("devBuildCode") as String?)?.toIntOrNull() ?: 10
         versionCode = devBuildCode
         versionName = "DEV BUILD v$devBuildVersion"
