@@ -801,6 +801,7 @@
     showUpdateSheet(); sfx("ok");
   };
   window.onNativeUpdateFailed = function () { if (el("updateStatus")) el("updateStatus").textContent = "Download or install could not start. Please try again."; if (el("btnDownloadUpdate")) el("btnDownloadUpdate").disabled = false; sfx("error"); };
+  window.onNativeUpdateIncompatible = function () { if (el("updateStatus")) el("updateStatus").textContent = "Android blocked this update because it was signed with a different app key. The project needs one stable signing key before in-place updates can work. Your current app has not been changed."; if (el("btnDownloadUpdate")) el("btnDownloadUpdate").disabled = false; sfx("error"); };
   window.openUpdateSheet = function () { showUpdateSheet(); checkForUpdates(true); };
   function updateGuide(lng, lat) {
     if (!session || !session.steps || session.pendingReveal) return;
