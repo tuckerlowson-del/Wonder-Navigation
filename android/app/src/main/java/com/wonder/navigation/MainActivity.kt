@@ -1,6 +1,7 @@
 package com.wonder.navigation
 
 import android.Manifest
+import android.app.Activity
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
@@ -55,7 +56,28 @@ class MainActivity : ComponentActivity() {
     private var activeDownloadId = -1L
     private var receiverRegistered = false
     private var pendingInstallAfterPermission = false
+    private var pendingBackupJson: String? = null
     @Volatile private var trustedLocalPage = false
+
+    private val backupPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) { pendingBackupJson = null; return@registerForActivityResult }
+        val payload = pendingBackupJson
+        pendingBackupJson = null
+        try {
+            if (payload != null) {
+                contentResolver.openOutputStream(uri)?.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    ?: throw IllegalStateException("Could not create backup file")
+                if (this::webView.isInitialized) webView.evaluateJavascript("window.onBackupSaved && window.onBackupSaved()", null)
+            } else {
+                val restored = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: throw IllegalStateException("Could not read backup file")
+                if (this::webView.isInitialized) webView.evaluateJavascript("window.importBackupFromNative && window.importBackupFromNative(${JSONObject.quote(restored)})", null)
+            }
+        } catch (error: Exception) {
+            if (this::webView.isInitialized) webView.evaluateJavascript("window.onBackupError && window.onBackupError(${JSONObject.quote(error.message ?: "Backup operation failed")})", null)
+        }
+    }
 
     private val locationPermission = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -242,6 +264,37 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun installTtsVoiceData() {
             if (!isTrustedLocalPage()) return
             runOnUiThread { runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) } }
+        }
+        @JavascriptInterface fun openTtsSettings() {
+            if (!isTrustedLocalPage()) return
+            runOnUiThread {
+                val opened = runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_TTS_SETTINGS)) }.isSuccess
+                if (!opened) runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }
+            }
+        }
+        @JavascriptInterface fun saveBackup(json: String) {
+            if (!isTrustedLocalPage() || json.length > 2_000_000) return
+            runOnUiThread {
+                pendingBackupJson = json
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_TITLE, "Wonder-Navigation-Backup.json")
+                }
+                backupPicker.launch(intent)
+            }
+        }
+        @JavascriptInterface fun restoreBackup() {
+            if (!isTrustedLocalPage()) return
+            runOnUiThread {
+                pendingBackupJson = null
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                backupPicker.launch(intent)
+            }
         }
         @JavascriptInterface fun shareText(text: String) {
             if (!isTrustedLocalPage()) return

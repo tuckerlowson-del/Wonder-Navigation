@@ -230,6 +230,7 @@
   if (window.speechSynthesis) { try { speechSynthesis.onvoiceschanged = fillVoices; } catch (e) {} }
   setTimeout(fillVoices, 900);
   setTimeout(fillVoices, 2600);
+  setTimeout(showVoiceSetupIfNeeded, 3200);
   function setPuck(lng, lat, heading) {
     if (!map) return;
     if (!marker) {
@@ -568,7 +569,35 @@
     sfx("ok");
   });
   bind("btnTestVoice", "onclick", function () { lastSpoken = ""; speak("Hello. This is your Wonder Navigation voice guidance."); if (!window.WonderNative) status("Using your phone's available browser voice"); sfx("tap"); });
-  bind("btnInstallVoice", "onclick", function () { if (window.WonderNative && window.WonderNative.installTtsVoiceData) window.WonderNative.installTtsVoiceData(); else status("Install additional voices in your Android text-to-speech settings"); sfx("tap"); });
+  bind("btnInstallVoice", "onclick", function () { if (window.WonderNative && window.WonderNative.openTtsSettings) window.WonderNative.openTtsSettings(); else if (window.WonderNative && window.WonderNative.installTtsVoiceData) window.WonderNative.installTtsVoiceData(); else status("Open Android Settings, then Text-to-speech output"); sfx("tap"); });
+  function closeVoiceSetup() { var panel = el("voiceSetup"); if (panel) panel.classList.remove("show"); cfg.voiceSetupSeen = true; save(); }
+  function showVoiceSetupIfNeeded() {
+    if (!cfg.voiceOn || cfg.voiceSetupSeen) return;
+    var voices = [];
+    try { voices = window.WonderNative && window.WonderNative.getTtsVoices ? JSON.parse(window.WonderNative.getTtsVoices() || "[]") : (window.speechSynthesis ? speechSynthesis.getVoices() : []); } catch (e) {}
+    if (voices.length) return;
+    var panel = el("voiceSetup"); if (panel) panel.classList.add("show");
+  }
+  bind("btnVoiceSetup", "onclick", function () { if (window.WonderNative && window.WonderNative.openTtsSettings) window.WonderNative.openTtsSettings(); closeVoiceSetup(); });
+  bind("btnVoiceSetupLater", "onclick", closeVoiceSetup);
+  function makeBackup() {
+    var data = { app: "Wonder Navigation", schema: 1, createdAt: new Date().toISOString(), data: {} };
+    Object.keys(localStorage).filter(function (k) { return k.indexOf("wn_") === 0; }).forEach(function (k) { data.data[k] = localStorage.getItem(k); });
+    return JSON.stringify(data, null, 2);
+  }
+  window.importBackupFromNative = function (raw) {
+    try {
+      var backup = JSON.parse(raw);
+      if (!backup || backup.app !== "Wonder Navigation" || !backup.data || typeof backup.data !== "object") throw new Error("Invalid backup file");
+      Object.keys(backup.data).forEach(function (k) { if (k.indexOf("wn_") === 0 && typeof backup.data[k] === "string") localStorage.setItem(k, backup.data[k]); });
+      status("Backup restored. Reloading…");
+      setTimeout(function () { location.reload(); }, 500);
+    } catch (e) { status("Could not restore backup: " + (e.message || "Invalid file")); }
+  };
+  window.onBackupSaved = function () { status("Backup saved. Keep the JSON file in Downloads or Documents."); };
+  window.onBackupError = function (message) { status("Backup error: " + message); };
+  bind("btnBackupExport", "onclick", function () { if (window.WonderNative && window.WonderNative.saveBackup) window.WonderNative.saveBackup(makeBackup()); else status("Backup is available in the Android app."); });
+  bind("btnBackupImport", "onclick", function () { if (window.WonderNative && window.WonderNative.restoreBackup) window.WonderNative.restoreBackup(); else status("Restore is available in the Android app."); });
   bind("btnCheckUpdates", "onclick", function () { checkForUpdates(true); sfx("tap"); });
   bind("btnCloseUpdate", "onclick", closeUpdateSheet);
   if (el("updateSheet")) el("updateSheet").addEventListener("click", function (e) { if (e.target === el("updateSheet")) closeUpdateSheet(); });
