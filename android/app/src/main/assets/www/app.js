@@ -491,6 +491,27 @@
     favs.unshift({ name: getPlaceName(currentDetail), lat: +currentDetail.lat, lng: +currentDetail.lon, at: Date.now() });
     saveFavs(); status("Saved to favourites"); sfx("ok");
   });
+  bind("btnSetHome", "onclick", function () { if (currentDetail) setSavedPlace("home", { name: getPlaceName(currentDetail), lat: currentDetail.lat, lon: currentDetail.lon }); });
+  bind("btnSetWork", "onclick", function () { if (currentDetail) setSavedPlace("work", { name: getPlaceName(currentDetail), lat: currentDetail.lat, lon: currentDetail.lon }); });
+  bind("btnHomeShortcut", "onclick", function () { if (savedHome) routeTo(savedHome); else { status("Set Home in Settings or from a place card"); sfx("error"); } });
+  bind("btnWorkShortcut", "onclick", function () { if (savedWork) routeTo(savedWork); else { status("Set Work in Settings or from a place card"); sfx("error"); } });
+  bind("btnHistory", "onclick", openHistory);
+  bind("btnCloseHistory", "onclick", closeHistory);
+  bind("btnClearHistory", "onclick", function () { recents.splice(0); tripHistory.splice(0); locationTimeline.splice(0); saveRecents(); saveTrips(); saveTimeline(); renderHistory(); status("Local history and timeline cleared"); sfx("ok"); });
+  if (el("historySheet")) el("historySheet").addEventListener("click", function (e) { if (e.target === el("historySheet")) closeHistory(); });
+  bind("btnSetHomeHere", "onclick", function () { if (fix) setSavedPlace("home", { name: "Home", lat: fix.lat, lng: fix.lng }); else status("Waiting for GPS location…"); });
+  bind("btnSetWorkHere", "onclick", function () { if (fix) setSavedPlace("work", { name: "Work", lat: fix.lat, lng: fix.lng }); else status("Waiting for GPS location…"); });
+  bind("btnTestVoice", "onclick", function () { lastSpoken = ""; speak("Hello. This is your Wonder Navigation voice guidance."); if (!window.WonderNative) status("Using your phone's available browser voice"); sfx("tap"); });
+  bind("btnCheckUpdates", "onclick", function () { checkForUpdates(true); sfx("tap"); });
+  bind("btnCloseUpdate", "onclick", closeUpdateSheet);
+  if (el("updateSheet")) el("updateSheet").addEventListener("click", function (e) { if (e.target === el("updateSheet")) closeUpdateSheet(); });
+  bind("btnDownloadUpdate", "onclick", function () {
+    if (!availableUpdate || !window.WonderNative || !window.WonderNative.downloadApk) { el("updateStatus").textContent = "In-app APK downloads require the installed Android app."; return; }
+    el("btnDownloadUpdate").disabled = true; el("updateStatus").textContent = "Starting APK download…";
+    if (!window.WonderNative.downloadApk(availableUpdate.url, availableUpdate.name)) { el("btnDownloadUpdate").disabled = false; el("updateStatus").textContent = "Could not start the download."; }
+    else el("updateStatus").textContent = "Downloading " + availableUpdate.tag + " in the background. Android will notify you when it finishes.";
+  });
+  bind("btnInstallUpdate", "onclick", function () { if (window.WonderNative && window.WonderNative.installDownloadedUpdate) { el("updateStatus").textContent = "Opening Android installer…"; window.WonderNative.installDownloadedUpdate(); } });
   async function routeTo(dest) {
     if (!fix) { status("Need GPS fix first"); sfx("error"); return; }
     if (!map) return;
@@ -646,6 +667,98 @@
       if (marker) marker.textContent = index < (session.currentStep || 0) ? "✓" : String(index + 1);
     });
   }
+  function setSavedPlace(kind, item) {
+    if (!item || !Number.isFinite(+item.lat) || !Number.isFinite(+(item.lng != null ? item.lng : item.lon))) { status("Choose a valid place first"); sfx("error"); return; }
+    var value = { name: item.name || (kind === "home" ? "Home" : "Work"), lat: +item.lat, lng: +(item.lng != null ? item.lng : item.lon), savedAt: Date.now() };
+    if (kind === "home") savedHome = value; else savedWork = value;
+    saveHomeWork(); renderSavedShortcuts();
+    status((kind === "home" ? "Home" : "Work") + " location saved on this device"); sfx("ok");
+  }
+  function renderSavedShortcuts() {
+    var h = el("btnHomeShortcut"), w = el("btnWorkShortcut");
+    if (h) { h.textContent = savedHome ? "⌂ " + (savedHome.name || "Home").split(",")[0] : "⌂ Set Home"; h.classList.toggle("saved-place", !!savedHome); }
+    if (w) { w.textContent = savedWork ? "▣ " + (savedWork.name || "Work").split(",")[0] : "▣ Set Work"; w.classList.toggle("saved-place", !!savedWork); }
+  }
+  function renderHistory() {
+    var list = el("historyItems"); if (!list) return;
+    list.replaceChildren();
+    var groups = [
+      { title: "Saved places", items: [savedHome && Object.assign({ kind: "saved", label: "Home" }, savedHome), savedWork && Object.assign({ kind: "saved", label: "Work" }, savedWork)].filter(Boolean) },
+      { title: "Recent searches", items: recents.slice(0, 20).map(function (x) { return { kind: "search", label: x.q, at: x.at }; }) },
+      { title: "Past journeys", items: tripHistory.slice(0, 20).map(function (x) { return Object.assign({ kind: "trip" }, x, { label: x.name || "Journey" }); }) },
+      { title: "Location timeline", items: locationTimeline.slice(-30).reverse().map(function (x) { return Object.assign({ kind: "point", label: "Recorded location" }, x); }) }
+    ];
+    var total = 0;
+    groups.forEach(function (group) {
+      if (!group.items.length) return;
+      var heading = document.createElement("h3"); heading.className = "timeline-eyebrow"; heading.textContent = group.title; list.appendChild(heading);
+      group.items.forEach(function (item) {
+        total++;
+        var row = document.createElement("div"); row.className = "history-item";
+        var button = document.createElement("button"); button.type = "button";
+        var strong = document.createElement("strong"); strong.textContent = item.label;
+        var small = document.createElement("small");
+        small.textContent = item.at ? new Date(item.at).toLocaleString() : (item.distance ? fmtDist(item.distance) + " · " + fmtDur(item.duration || 0) : (item.lat != null ? Number(item.lat).toFixed(5) + ", " + Number(item.lng).toFixed(5) : "Saved on this device"));
+        button.appendChild(strong); button.appendChild(small);
+        button.onclick = function () {
+          closeHistory();
+          if (item.kind === "search") { el("q").value = item.label; search(item.label); }
+          else if (item.lat != null && map) { map.flyTo({ center: [+item.lng, +item.lat], zoom: 16, duration: 850 }); }
+          else if (item.kind === "trip" && item.lat != null) routeTo({ lat: +item.lat, lng: +item.lng, name: item.label });
+          sfx("tap");
+        };
+        row.appendChild(button); list.appendChild(row);
+      });
+    });
+    if (!total) { var empty = document.createElement("p"); empty.className = "history-empty"; empty.textContent = "Your searches, saved places and journeys will appear here."; list.appendChild(empty); }
+    var summary = el("historySummary"); if (summary) summary.textContent = total + " saved items · stored only on this device";
+  }
+  function openHistory() { renderHistory(); var sheet = el("historySheet"); if (sheet) { sheet.classList.add("show"); sheet.setAttribute("aria-hidden", "false"); sfx("tap"); } }
+  function closeHistory() { var sheet = el("historySheet"); if (sheet) { sheet.classList.remove("show"); sheet.setAttribute("aria-hidden", "true"); } }
+  var availableUpdate = null;
+  function versionParts(value) { var m = String(value || "").match(/(\\d+)\\.(\\d+)\\.(\\d+)/); return m ? m.slice(1).map(Number) : [0,0,0]; }
+  function compareVersion(a, b) { var x = versionParts(a), y = versionParts(b); for (var i=0;i<3;i++) if (x[i] !== y[i]) return x[i]-y[i]; return 0; }
+  function showUpdateSheet() { var sheet = el("updateSheet"); if (sheet) { sheet.classList.add("show"); sheet.setAttribute("aria-hidden", "false"); } }
+  function closeUpdateSheet() { var sheet = el("updateSheet"); if (sheet) { sheet.classList.remove("show"); sheet.setAttribute("aria-hidden", "true"); } }
+  async function checkForUpdates(openSheet) {
+    if (openSheet) { showUpdateSheet(); el("updateStatus").textContent = "Checking GitHub for a newer APK…"; }
+    try {
+      var r = await fetch("https://api.github.com/repos/tuckerlowson-del/Wonder-Navigation/releases?per_page=10", { headers: { Accept: "application/vnd.github+json" } });
+      if (!r.ok) throw new Error("GitHub release check failed");
+      var releases = await r.json(), found = null;
+      for (var i=0;i<releases.length;i++) {
+        var rel = releases[i], tag = rel.tag_name || "";
+        if (rel.draft || !rel.prerelease || !/^v\\d+\\.\\d+\\.\\d+$/.test(tag)) continue;
+        var asset = (rel.assets || []).find(function (a) { return /Wonder-Navigation-DEV-BUILD-v\\d+\\.\\d+\\.\\d+\\.apk$/i.test(a.name || ""); });
+        if (asset) { found = { tag: tag, url: asset.browser_download_url, name: asset.name, page: rel.html_url }; break; }
+      }
+      var installed = window.WonderNative && window.WonderNative.appVersion ? window.WonderNative.appVersion() : (document.querySelector(".build-tag") || {}).textContent || "0.0.0";
+      if (!found || compareVersion(found.tag, installed) <= 0) {
+        if (openSheet) { el("updateSummary").textContent = "You're up to date"; el("updateStatus").textContent = "Installed: " + installed + ". No newer APK is available."; el("btnDownloadUpdate").disabled = true; }
+        return;
+      }
+      availableUpdate = found;
+      el("updateSummary").textContent = "New version available: DEV BUILD " + found.tag;
+      el("updateStatus").textContent = "A newer APK is ready. Download it here, then tap Install. Android will ask you to confirm the update.";
+      el("btnDownloadUpdate").disabled = false;
+      if (window.WonderNative && window.WonderNative.hasDownloadedUpdate && window.WonderNative.hasDownloadedUpdate()) {
+        el("btnInstallUpdate").hidden = false;
+        el("updateStatus").textContent = "Update already downloaded. Tap Install update when you're ready.";
+      } else el("btnInstallUpdate").hidden = true;
+      if (openSheet) showUpdateSheet();
+    } catch (e) {
+      if (openSheet) { el("updateSummary").textContent = "Could not check for updates"; el("updateStatus").textContent = "Check your internet connection and try again."; }
+      console.warn("Update check failed", e);
+    }
+  }
+  window.onNativeUpdateDownloaded = function () {
+    if (el("updateStatus")) el("updateStatus").textContent = "Download complete. Tap Install update to open Android's installer.";
+    if (el("btnInstallUpdate")) el("btnInstallUpdate").hidden = false;
+    if (el("btnDownloadUpdate")) el("btnDownloadUpdate").disabled = false;
+    showUpdateSheet(); sfx("ok");
+  };
+  window.onNativeUpdateFailed = function () { if (el("updateStatus")) el("updateStatus").textContent = "Download or install could not start. Please try again."; if (el("btnDownloadUpdate")) el("btnDownloadUpdate").disabled = false; sfx("error"); };
+  window.openUpdateSheet = function () { showUpdateSheet(); checkForUpdates(true); };
   function updateGuide(lng, lat) {
     if (!session || !session.steps || session.pendingReveal) return;
     var steps = session.steps;
@@ -856,6 +969,8 @@
     session.coords.forEach(function (c) { b.extend(c); });
     map.fitBounds(b, { padding: 80, duration: 1000 });
   });
+  renderSavedShortcuts();
   try { initMap(); } catch (e) { status("Map error"); hideMapLoading(); }
   setTimeout(function () { try { runStartupSequence(); } catch (e) { try { hideSplash(); } catch (x) {} } }, 300);
+  setTimeout(function () { checkForUpdates(false); }, 2600);
 })();
