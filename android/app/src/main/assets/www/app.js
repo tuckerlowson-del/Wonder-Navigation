@@ -1886,14 +1886,14 @@
     var route = session.alts[index];
     session.route = route;
     session.coords = route.geometry.coordinates;
-    session.steps = route.legs[0].steps;
+    session.steps = flattenRouteSteps(route);
     session.distance = route.distance;
     session.duration = route.duration;
     session.currentStep = 0;
     session._spoken = {};
     drawRoute(session.coords);
     renderTimeline();
-    el("routeSum").textContent = fmtDist(route.distance) + " · " + (session.dest.name || "Destination").split(",")[0];
+    el("routeSum").textContent = fmtDist(route.distance) + (session.stops && session.stops.length ? " · via " + session.stops.length + " stops" : "") + " · " + (session.dest.name || "Destination").split(",")[0];
     el("eta").textContent = fmtDur(route.duration);
     el("jLeft").textContent = fmtDist(route.distance) + " left";
     el("jEta").textContent = "ETA " + fmtDur(route.duration);
