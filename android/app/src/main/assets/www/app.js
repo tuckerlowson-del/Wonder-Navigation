@@ -43,6 +43,26 @@
   const el = (id) => document.getElementById(id);
   function bind(id, event, fn) { var n = el(id); if (n) n[event] = fn; }
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
+  var networkStatusTimer = null;
+  function updateNetworkStatus(restored) {
+    var node = el("networkStatus");
+    if (!node) return;
+    if (!navigator.onLine) {
+      if (networkStatusTimer) clearTimeout(networkStatusTimer);
+      node.textContent = "Offline — saved places remain available on this device. New map tiles, search and routes need internet.";
+      node.hidden = false;
+    } else if (restored) {
+      node.textContent = "Connection restored";
+      node.hidden = false;
+      if (networkStatusTimer) clearTimeout(networkStatusTimer);
+      networkStatusTimer = setTimeout(function () { node.hidden = true; }, 3500);
+    } else {
+      node.hidden = true;
+    }
+  }
+  window.addEventListener("offline", function () { updateNetworkStatus(false); });
+  window.addEventListener("online", function () { updateNetworkStatus(true); });
+  updateNetworkStatus(false);
   let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", currentDetail = null, audioCtx = null, lastSfxAt = 0;
   let userCountry = "za";
   let detailImageToken = 0;
@@ -758,7 +778,8 @@
     var reviewSection = item.source === "Device location"
       ? '<div class="place-reviews"><b>Reviews unavailable</b><span>This saved item contains coordinates only; no business listing or review source was verified.</span></div>'
       : '<div class="place-reviews"><b>Ratings & reviews</b><span>Open the matching Google Maps listing to see its current public rating and visitor reviews. NovaNav does not copy or display Google review data.</span><a class="review-link" href="' + reviewUrl + '" target="_blank" rel="noopener noreferrer">Open review source ↗</a></div>';
-    el("detailMeta").innerHTML = '<div class="place-facts"><span class="place-source">' + escapeHtml(item.source || "Place details · OpenStreetMap") + '</span>' +
+    var sourceLabel = item.cachedAt || item.savedAt ? "Saved on this device · " + (item.source || "Place data") : (item.source || "Place details · OpenStreetMap");
+    el("detailMeta").innerHTML = '<div class="place-facts"><span class="place-source">' + escapeHtml(sourceLabel) + '</span>' +
       facts.map(function (fact) { return '<div class="place-fact"><b>' + escapeHtml(fact[0]) + '</b><span>' + escapeHtml(fact[1]) + '</span></div>'; }).join("") +
       reviewSection + '</div>';
     loadPlaceImage(item, token);
