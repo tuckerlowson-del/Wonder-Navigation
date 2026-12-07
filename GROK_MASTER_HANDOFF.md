@@ -228,22 +228,24 @@ Implement all 90 as real, integrated features. You may combine closely related c
 
 ---
 
-## 7. New original Wonder Navigation logo
+## 7. NovaNav branding — approved identity
 
-Create a fresh, professional **Wonder Navigation** identity. Do not reuse the current placeholder compass/curve mark without redesigning it.
+The user has approved the new product and parent-company names:
+- **Product/app name:** NovaNav (exact casing).
+- **Parent company:** Novera Technologies (exact casing).
+- **Brand lockup:** NovaNav by Novera Technologies.
+- **Build footer on the requested logo artwork:** exactly `DEV BUILD`. Do not append a version number to this logo footer. The actual app version/build number must still be maintained in app metadata, release notes and any separate version display required by the release workflow.
+- **Parent-brand placement:** Novera Technologies mark/wordmark in the upper-right corner of the composed logo.
+- **Approved initial vector artwork:** `branding/novanav-dev-logo.svg`. Treat this as the starting approved composition and inspect it before replacing it. It is a scalable vector source, not a raster export.
 
-Requirements:
-- Original, recognisable navigation/map symbol; premium, modern, simple and readable at small sizes.
-- Strong silhouette that works on dark and light backgrounds.
-- Brand text should read exactly **WONDER NAVIGATION** where a wordmark is used.
-- Use a restrained colour palette that complements the app's map UI. Avoid overly complex gradients and tiny details.
-- Deliver vector source (SVG) plus raster exports for Android launcher icon, splash screen, in-app header, notification icon where applicable, favicon and website.
-- Create adaptive Android launcher icon assets (foreground/background/monochrome if supported) and update all manifest/resource references.
-- Replace the logo consistently across the app, splash, Android launcher, website, release graphics and any other existing brand placement.
-- Check that the icon is not clipped, blurry, stretched or unreadable at actual Android icon sizes.
-- Do not use Google Maps or Waze branding, logos, pins or mascots.
-
----
+Implementation requirements:
+- Replace user-facing product branding from Wonder Navigation to NovaNav across the Android app, splash screen, launcher assets, in-app header, settings/about page, notifications, website, README and release graphics where appropriate.
+- Use Novera Technologies as the parent-company attribution, not as the app name.
+- Preserve the Android application ID `com.wonder.navigation` unless a technically justified migration is explicitly planned; changing a package ID can break upgrades and existing app data.
+- Generate platform-appropriate launcher icon raster/adaptive assets from the SVG. Do not use the full DEV BUILD lockup as a tiny launcher icon; create a clean icon-only variant from the same visual identity.
+- Ensure the composed logo shows the parent Novera Technologies identity in the top-right and the exact footer text `DEV BUILD`, with no build number in that artwork.
+- Keep all assets original. Do not use Waze or Google Maps logos, marks, mascots or proprietary artwork.
+- Check contrast, clipping and legibility at actual Android sizes and on both dark and light surfaces.
 
 ## 8. Required delivery workflow — the new update method
 
