@@ -53,6 +53,7 @@ jobs:
         run: |
           BUILD_VERSION="1.4.${GITHUB_RUN_NUMBER}"
           echo "build_version=$BUILD_VERSION" >> "$GITHUB_OUTPUT"
+          sed -i "s/DEV BUILD v1.4.4/DEV BUILD v${BUILD_VERSION}/g" android/app/src/main/assets/www/index.html
         id: version
 
       - name: Assemble debug APK
