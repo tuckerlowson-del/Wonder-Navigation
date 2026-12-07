@@ -247,7 +247,7 @@
       pin: '<svg viewBox="0 0 64 64"><path d="M32 58S11 36 11 24a21 21 0 1 1 42 0C53 36 32 58 32 58Z" fill="#f0bd43" stroke="#fff4c5" stroke-width="2.5"/><circle cx="32" cy="24" r="7" fill="#17202b"/></svg>'
     };
     marker.getElement().innerHTML = glyphs[cfg.markerStyle] || glyphs.arrow;
-    marker.getElement().style.cssText = "width:50px;height:56px;display:grid;place-items:center;filter:drop-shadow(0 5px 9px #000c)";
+    marker.getElement().style.cssText = cfg.markerStyle === "car" ? "width:54px;height:66px;display:grid;place-items:center;filter:drop-shadow(0 9px 12px #000d) drop-shadow(0 0 8px #f0bd4355)" : "width:50px;height:56px;display:grid;place-items:center;filter:drop-shadow(0 5px 9px #000c)";
     marker.getElement().querySelector("svg").style.cssText = "width:100%;height:100%;overflow:visible";
     marker.setLngLat([lng, lat]).setRotation(heading || 0).addTo(map);
   }
