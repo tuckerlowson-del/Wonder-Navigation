@@ -1583,7 +1583,9 @@
     var steps = session.steps;
     var startAt = Math.max(0, session.currentStep || 0);
     var best = startAt, bestD = Infinity;
+    var currentLeg = steps[startAt] ? steps[startAt]._legIndex : 0;
     for (var i = startAt; i < steps.length; i++) {
+      if (steps[i]._legIndex !== currentLeg) break;
       var m = steps[i].maneuver; if (!m || !m.location) continue;
       var d = metersBetween(lng, lat, m.location[0], m.location[1]);
       if (d < bestD) { bestD = d; best = i; }
