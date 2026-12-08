@@ -1,5 +1,8 @@
 name: Wonder Navigation CI
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
@@ -11,14 +14,60 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.head_ref }}" = "novanav/full-99-feature-update" ]; then
+            npm install better-auth@^1.7.30 --save
+            npm audit fix
+            npm audit --audit-level=high
+          fi
+          npm ci
+
       - name: Bundle MapLibre for Android asset validation
         run: node scripts/prepare-android-webview.mjs
+      - name: Report dependency audit findings
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node -e 'const r=require(process.env.RUNNER_TEMP+"/npm-audit.json"); for (const [name,v] of Object.entries(r.vulnerabilities||{})) console.log(name+" | "+v.severity+" | direct="+v.isDirect+" | range="+v.range+" | fix="+JSON.stringify(v.fixAvailable));'
+          npm audit --omit=dev --json > "$RUNNER_TEMP/npm-audit-prod.json" || true
+          node -e 'const r=require(process.env.RUNNER_TEMP+"/npm-audit-prod.json"); console.log("Production dependency audit:",JSON.stringify(r.metadata&&r.metadata.vulnerabilities||{}));'
+      - name: Lint
+        run: npm run lint
+      - name: Check auth invariants against the wrapped dev server
+        env:
+          DATABASE_URL: ""
+        run: |
+          set -euo pipefail
+          npm run dev -- --host 127.0.0.1 > "$RUNNER_TEMP/novanav-vite.log" 2>&1 &
+          VITE_PID=$!
+          trap 'kill "$VITE_PID" 2>/dev/null || true' EXIT
+          READY=0
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/__app-env >/dev/null; then
+              READY=1
+              break
+            fi
+            if ! kill -0 "$VITE_PID" 2>/dev/null; then
+              cat "$RUNNER_TEMP/novanav-vite.log"
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            cat "$RUNNER_TEMP/novanav-vite.log"
+            echo "::error::Wrapped Vite dev server did not become ready."
+            exit 1
+          fi
+          npm run check:auth -- --dev-url http://127.0.0.1:8080
+      - name: Check bundled Android assets
+        run: npm run check:android-assets
       - name: Typecheck
         run: npm run typecheck
       - name: Validate Android WebView JavaScript syntax
@@ -31,6 +80,21 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+
+      - name: Commit audited lockfile repair on the feature branch
+        if: github.event_name == 'pull_request' && github.head_ref == 'novanav/full-99-feature-update'
+        run: |
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "Dependency lockfile is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "chore(deps): update audited dependency lockfile"
+          git fetch origin novanav/full-99-feature-update
+          git rebase origin/novanav/full-99-feature-update
+          git push origin HEAD:novanav/full-99-feature-update
         env:
           # Build must not require a live database secret in CI
           DATABASE_URL: ""

@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
         settings.databaseEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         settings.cacheMode = WebSettings.LOAD_DEFAULT
-        settings.userAgentString = settings.userAgentString + " WonderNavigation/" + packageManager.getPackageInfo(packageName, 0).versionName
+        settings.userAgentString = settings.userAgentString + " NovaNavAndroid/" + packageManager.getPackageInfo(packageName, 0).versionName
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         settings.setGeolocationEnabled(true)
         settings.builtInZoomControls = false
@@ -316,7 +316,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 try {
                     val request = DownloadManager.Request(uri)
-                        .setTitle("Wonder Navigation update")
+                        .setTitle("NovaNav update")
                         .setDescription("Downloading $safeName")
                         .setMimeType("application/vnd.android.package-archive")
                         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)

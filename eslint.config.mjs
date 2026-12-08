@@ -15,6 +15,12 @@ export default tseslint.config(
       ".nitro/**",
       "node_modules/**",
       "src/routeTree.gen.ts",
+      // Generated third-party MapLibre bundle and obsolete map bootstraps.
+      "android/app/src/main/assets/www/maplibre-gl.js",
+      "android/app/src/main/assets/www/wn-app-fix.js",
+      "android/app/src/main/assets/www/wn-force-osm.js",
+      "android/app/src/main/assets/www/wn-map-boot.js",
+      "android/app/src/main/assets/www/wn-patch.js",
     ],
   },
   js.configs.recommended,
@@ -23,7 +29,7 @@ export default tseslint.config(
     files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
     languageOptions: {
       ecmaVersion: 2022,
-      globals: { ...globals.browser, ...globals.node },
+      globals: { ...globals.browser, ...globals.node, maplibregl: "readonly" },
     },
     plugins: {
       "react-hooks": reactHooks,
@@ -40,6 +46,8 @@ export default tseslint.config(
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
       "@typescript-eslint/no-explicit-any": "off",
+      // The WebView app intentionally tolerates optional native/browser APIs.
+      "no-empty": ["error", { allowEmptyCatch: true }],
     },
   },
   // Disable rules that conflict with Prettier formatting.

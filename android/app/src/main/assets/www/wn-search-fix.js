@@ -1,14 +1,14 @@
 (function () {
-  // Search accuracy helpers for NovaNav — GPS bias, SA default, name cleanup
+  // Search geography and country filtering are controlled by app.js so
+  // nearby searches can be South-Africa-biased while explicit wider searches
+  // can still find exact global matches. This helper only owns presentation.
   try {
-    // Soften heavy vignette so tiles remain visible
     var vig = document.getElementById("map-vignette");
     if (vig) {
       vig.style.opacity = "0.22";
       vig.style.background = "linear-gradient(to bottom, rgba(3,9,17,.18), transparent 18%, transparent 75%, rgba(3,9,17,.28))";
     }
 
-    // Ensure map canvas parent is sized
     var mapEl = document.getElementById("map");
     if (mapEl) {
       mapEl.style.position = "absolute";
@@ -18,47 +18,6 @@
       mapEl.style.height = "100%";
     }
 
-    // Patch Nominatim fetch to always prefer nearby results when GPS known
-    var originalFetch = window.fetch;
-    if (typeof originalFetch === "function" && !window.__wnFetchPatched) {
-      window.__wnFetchPatched = true;
-      window.fetch = function (input, init) {
-        try {
-          var url = String(input || "");
-          if (/nominatim\.openstreetmap\.org\/search/i.test(url)) {
-            var fix = window.__wnFix || null;
-            // Prefer South Africa unless user already forced countrycodes
-            if (!/[?&]countrycodes=/i.test(url)) {
-              url += (url.indexOf("?") >= 0 ? "&" : "?") + "countrycodes=za";
-            }
-            if (!/[?&]namedetails=/i.test(url)) {
-              url += "&namedetails=1&extratags=1&addressdetails=1";
-            }
-            if (fix && Number.isFinite(fix.lat) && Number.isFinite(fix.lng) && !/[?&]viewbox=/i.test(url)) {
-              var d = 0.35; // ~35–40 km box
-              var west = fix.lng - d, east = fix.lng + d, south = fix.lat - d, north = fix.lat + d;
-              url += "&viewbox=" + west + "," + north + "," + east + "," + south + "&bounded=0";
-            }
-            input = url;
-          }
-        } catch (e) {}
-        return originalFetch.call(this, input, init);
-      };
-    }
-
-    // Expose last GPS for bias
-    var observeFix = setInterval(function () {
-      try {
-        if (window.__wnMap && typeof navigator !== "undefined" && navigator.geolocation) {
-          /* app.js already tracks fix; mirror if present */
-        }
-        // Mirror from common globals used by app.js
-        if (typeof window.fix !== "undefined" && window.fix) window.__wnFix = window.fix;
-      } catch (e) {}
-    }, 2000);
-    setTimeout(function () { clearInterval(observeFix); }, 120000);
-
-    // Waze-like bottom stack: keep search/chips anchored bottom
     var style = document.createElement("style");
     style.textContent = [
       ".bottom{position:absolute!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;z-index:12!important;padding:0 12px calc(12px + env(safe-area-inset-bottom))!important;display:flex!important;flex-direction:column!important;gap:8px!important;pointer-events:none;}",

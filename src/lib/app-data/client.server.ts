@@ -278,7 +278,9 @@ function tokenIdentityKey(token: string): string {
             .digest("base64url");
         }
       }
-    } catch {}
+    } catch {
+      // Opaque or non-JWT tokens fall back to a stable token hash.
+    }
   }
   return createHash("sha256").update(token).digest("base64url");
 }

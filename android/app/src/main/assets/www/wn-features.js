@@ -1,48 +1,85 @@
-(function(){
+(function () {
+  "use strict";
   try {
-    function hideLoading(){var ml=document.getElementById("map-loading");if(ml)ml.classList.add("hide");}
-    setTimeout(hideLoading, 4000);
-    setTimeout(hideLoading, 8000);
-    var fuelCfg = { L: 8, price: 24.5 };
-    try {
-      var S = JSON.parse(localStorage.getItem("wn_settings")||"{}")||{};
-      fuelCfg.L = Number(S.fuelConsumption)||8;
-      fuelCfg.price = Number(S.fuelPriceZar)||24.5;
-    } catch(e){}
-    function wire(){
-      var fc=document.getElementById("fuelConsumption");
-      var fp=document.getElementById("fuelPriceZar");
-      if(fc){ fc.value=fuelCfg.L; fc.onchange=function(){
-        fuelCfg.L=Number(fc.value)||8;
-        try{var S=JSON.parse(localStorage.getItem("wn_settings")||"{}")||{};S.fuelConsumption=fuelCfg.L;localStorage.setItem("wn_settings",JSON.stringify(S));}catch(e){}
-      };}
-      if(fp){ fp.value=fuelCfg.price; fp.onchange=function(){
-        fuelCfg.price=Number(fp.value)||24.5;
-        try{var S=JSON.parse(localStorage.getItem("wn_settings")||"{}")||{};S.fuelPriceZar=fuelCfg.price;localStorage.setItem("wn_settings",JSON.stringify(S));}catch(e){}
-      };}
-      var di=document.getElementById("diagInfo");
-      if(di){
-        var tag=(document.querySelector(".build-tag")||{}).textContent||"";
-        di.textContent=tag+" · MapLibre "+(typeof maplibregl!=="undefined"?"ready":"missing")+" · OSM tiles";
+    var cfg = window.__NOVANAV_CFG || {};
+    var saveSettings = window.__NOVANAV_SAVE_SETTINGS || function () {
+      try { localStorage.setItem("wn_settings", JSON.stringify(cfg)); } catch (error) { console.warn("[NovaNav] Could not save fuel settings", error); }
+    };
+
+    function renderFuelEstimate() {
+      var sum = document.getElementById("routeSum");
+      if (!sum) return;
+      var current = sum.textContent || "";
+      var base = current.replace(/\s·\s~R[\d,.]+\s+fuel$/i, "");
+      var session = window.__wnSession;
+      if (!session) {
+        if (sum.textContent !== base) sum.textContent = base;
+        return;
+      }
+      if (!base || /preparing navigation|\.\.\.|…/i.test(base) || !Number.isFinite(Number(session.distance)) || Number(session.distance) <= 0) return;
+      var km = Number(session.distance) / 1000;
+      var litres = km * (Math.max(3, Math.min(30, Number(cfg.fuelConsumption) || 8)) / 100);
+      var cost = litres * Math.max(1, Math.min(80, Number(cfg.fuelPriceZar) || 24.5));
+      var next = base + " · ~R" + cost.toFixed(0) + " fuel";
+      if (sum.textContent !== next) sum.textContent = next;
+    }
+    window.__NOVANAV_FUEL_REFRESH = renderFuelEstimate;
+
+    function updateDiagnostics() {
+      var node = document.getElementById("diagInfo");
+      if (!node) return;
+      var tag = (document.querySelector(".build-tag") || {}).textContent || "DEV BUILD";
+      var map = window.__wnMap;
+      var mapState = map && typeof map.isStyleLoaded === "function" && map.isStyleLoaded() ? "map ready" : "map loading";
+      var provider = window.__NOVANAV_MAP_PROVIDER_INFO;
+      var version = window.WonderNative && window.WonderNative.appVersion ? window.WonderNative.appVersion() : "web preview";
+      var searchState = window.__NOVANAV_SEARCH_STATUS || "not started";
+      var routeState = window.__NOVANAV_ROUTE_STATUS || "not started";
+      node.textContent = version + " · MapLibre " + (typeof maplibregl !== "undefined" ? "loaded" : "missing") +
+        " · " + mapState + " · Search " + searchState + " · OSRM " + routeState +
+        " · " + (provider ? provider.vector : "map provider unavailable") +
+        (window.__NOVANAV_LAST_MAP_ERROR ? " · Map error recorded" : "");
+    }
+
+    function wire() {
+      var fc = document.getElementById("fuelConsumption");
+      var fp = document.getElementById("fuelPriceZar");
+      if (fc) {
+        fc.value = String(Number(cfg.fuelConsumption) || 8);
+        fc.onchange = function () {
+          cfg.fuelConsumption = Math.max(3, Math.min(30, Number(fc.value) || 8));
+          fc.value = String(cfg.fuelConsumption);
+          saveSettings();
+          renderFuelEstimate();
+        };
+      }
+      if (fp) {
+        fp.value = String(Number(cfg.fuelPriceZar) || 24.5);
+        fp.onchange = function () {
+          cfg.fuelPriceZar = Math.max(1, Math.min(80, Number(fp.value) || 24.5));
+          fp.value = String(cfg.fuelPriceZar);
+          saveSettings();
+          renderFuelEstimate();
+        };
+      }
+      updateDiagnostics();
+      var map = window.__wnMap;
+      if (map && !map.__novanavDiagBound) {
+        map.__novanavDiagBound = true;
+        map.on("load", updateDiagnostics);
+        map.on("style.load", updateDiagnostics);
+      }
+      renderFuelEstimate();
+      var sum = document.getElementById("routeSum");
+      if (sum && window.MutationObserver && !sum.__novanavFuelObserver) {
+        sum.__novanavFuelObserver = new MutationObserver(renderFuelEstimate);
+        sum.__novanavFuelObserver.observe(sum, { childList: true, characterData: true, subtree: true });
       }
     }
-    if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", wire);
+
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire, { once: true });
     else wire();
-    setTimeout(wire, 1500);
-    var sum=document.getElementById("routeSum");
-    if(sum && window.MutationObserver){
-      var obs=new MutationObserver(function(){
-        var t=sum.textContent||"";
-        if(!t || /fuel/i.test(t) || t.indexOf("\u2026")>=0 || t.indexOf("...")>=0) return;
-        var m=t.match(/([\d.]+)\s*km/);
-        if(!m) return;
-        var km=parseFloat(m[1]);
-        if(!isFinite(km)||km<=0) return;
-        var litres=km*(fuelCfg.L/100);
-        var cost=litres*fuelCfg.price;
-        sum.textContent=t+" · ~R"+cost.toFixed(0)+" fuel";
-      });
-      obs.observe(sum,{childList:true,characterData:true,subtree:true});
-    }
-  } catch(e){ console.warn("[Wonder] features pack", e); }
+  } catch (error) {
+    console.warn("[NovaNav features]", error);
+  }
 })();

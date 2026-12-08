@@ -56,7 +56,9 @@
       <div class="m" id="weather"></div>
     </div>
     <div class="tools">
-      <button type="button" id="btnSettings" class="tool" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.1.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.4l-.3-1.5a7.8 7.8 0 0 1-1.6-.9l-1.4.5-1.2-2.1 1.1-1a7.7 7.7 0 0 1 0-1.8l-1.1-1 1.2-2.1 1.4.5a7.8 7.8 0 0 1 1.6-.9l.3-1.5h2.4l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.2 2.1-1.1 1a7.7 7.7 0 0 1 0 1.8Z"/></svg></button>
+      <button type="button" id="btnRoutePlan" class="tool" title="Route plan" aria-label="Route plan">Stops</button>
+       <button type="button" id="btnEmergency" class="tool emergency-tool" title="Emergency numbers" aria-label="Emergency numbers">SOS</button>
+       <button type="button" id="btnSettings" class="tool" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.1.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.4l-.3-1.5a7.8 7.8 0 0 1-1.6-.9l-1.4.5-1.2-2.1 1.1-1a7.7 7.7 0 0 1 0-1.8l-1.1-1 1.2-2.1 1.4.5a7.8 7.8 0 0 1 1.6-.9l.3-1.5h2.4l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.2 2.1-1.1 1a7.7 7.7 0 0 1 0 1.8Z"/></svg></button>
       <button type="button" id="btnLocate" class="tool" title="My location" aria-label="My location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
       <button type="button" id="btnNorth" class="tool" title="North up" aria-label="North up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 6 16-6-4-6 4 6-16Z"/><path d="M12 3v12"/></svg></button>
       <button type="button" id="btnFollow" class="tool on" title="Follow" aria-label="Follow location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
@@ -94,8 +96,9 @@
 <div class="panel routebar glass" id="routebar">
   <div class="eta" id="eta">—</div>
   <div class="sum" id="routeSum"></div>
+  <div class="route-options" id="routeOptions" role="group" aria-label="Available route options" hidden></div>
   <div class="acts">
-    <button type="button" id="btnTimeline" class="timeline-open">Timeline</button><button type="button" id="btnAltRoute" title="Switch alternative route" hidden>Alt route</button>
+    <button type="button" id="btnTimeline" class="timeline-open">Timeline</button><button type="button" id="btnAltRoute" title="Compare alternative routes" aria-controls="routeOptions" aria-expanded="false" hidden>Compare routes</button>
     <button type="button" id="btnOverview">Overview</button>
     <button type="button" class="end" id="btnEnd">End</button>
   </div>
@@ -121,11 +124,54 @@
     <button type="button" data-q="atm">ATM</button>
   </div>
   <form class="panel search glass" id="form" autocomplete="off">
-    <input id="q" type="search" placeholder="Search a place, business, street or address…" enterkeyhint="search"/>
+    <input id="q" type="search" role="combobox" aria-autocomplete="list" aria-controls="searchSuggestions" aria-expanded="false" placeholder="Search a place, business, street or address…" enterkeyhint="search" autocomplete="off"/>
     <button type="button" class="clr" id="btnClear" hidden>×</button>
     <button type="submit" class="go" aria-label="Search">→</button>
   </form>
+  <div id="searchSuggestions" class="search-suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
+  <div id="networkStatus" class="network-status" role="status" aria-live="polite" hidden></div>
   <div id="status"></div>
+</div>
+<div class="panel glass route-stops-sheet" id="routeStopsSheet" role="dialog" aria-modal="true" aria-labelledby="routeStopsTitle" hidden>
+  <button type="button" class="close-x" id="btnCloseRouteStops" aria-label="Close route plan">×</button>
+  <p class="timeline-eyebrow">MULTI-STOP ROUTE</p>
+  <h3 id="routeStopsTitle">Your route plan</h3>
+  <p id="plannedStopsSummary">Add places from their detail cards. Drag stops to reorder, or use the arrows.</p>
+  <div id="plannedStopsList" class="planned-stops-list"></div>
+  <div class="detail-actions">
+    <button type="button" class="btn btn-ghost" id="btnClearPlannedStops">Clear plan</button>
+    <button type="button" class="btn btn-accent" id="btnStartPlannedRoute" disabled>Start route</button>
+  </div>
+</div>
+<div class="panel glass emergency-sheet" id="emergencySheet" role="dialog" aria-modal="true" aria-labelledby="emergencyTitle" hidden>
+  <button type="button" class="close-x" id="btnCloseEmergency" aria-label="Close emergency numbers">×</button>
+  <p class="timeline-eyebrow">SOUTH AFRICA</p>
+  <h3 id="emergencyTitle">Emergency numbers</h3>
+  <p class="emergency-note">Tap a number to open your phone dialer. Confirm the call yourself. NovaNav does not contact or dispatch emergency services.</p>
+  <button type="button" class="emergency-number" id="btnEmergency112"><strong>112</strong><span>General emergency from a mobile phone</span></button>
+  <button type="button" class="emergency-number" id="btnEmergency10111"><strong>10111</strong><span>Police emergency · SAPS</span></button>
+  <button type="button" class="emergency-number" id="btnEmergency10177"><strong>10177</strong><span>Ambulance / emergency medical response</span></button>
+  <p id="emergencyRegionNote" class="emergency-note" hidden>Emergency numbers for this region are not verified in NovaNav. Use your phone's emergency call option or local authorities.</p>
+  <small>Sources: <a href="https://www.saps.gov.za/services/cc_10111.php" target="_blank" rel="noopener noreferrer">SAPS 10111</a> · <a href="https://www.gov.za/sites/default/files/gcis_document/201506/38908gen650.pdf" target="_blank" rel="noopener noreferrer">South African numbering plan</a></small>
+</div>
+<div class="panel glass coordinate-sheet" id="coordinateSheet" role="dialog" aria-modal="true" aria-labelledby="coordinateTitle" hidden>
+  <button type="button" class="close-x" id="btnCloseCoordinates" aria-label="Close coordinate inspector">×</button>
+  <p class="timeline-eyebrow">MAP INSPECTOR</p>
+  <h3 id="coordinateTitle">Pinned coordinates</h3>
+  <p id="coordinateText"></p>
+  <div class="detail-actions">
+    <button type="button" class="btn btn-ghost" id="btnCopyCoordinates">Copy coordinates</button>
+    <button type="button" class="btn btn-accent" id="btnRouteToCoordinates">Route here</button>
+  </div>
+  <small>Long-press the map or use right-click to inspect another point.</small>
+</div>
+<div class="panel glass diagnostic-sheet" id="diagnosticSheet" role="dialog" aria-modal="true" aria-labelledby="diagnosticTitle" hidden>
+  <button type="button" class="close-x" id="btnCloseDiagnostics" aria-label="Close diagnostic report">×</button>
+  <p class="timeline-eyebrow">PRIVACY REVIEW</p>
+  <h3 id="diagnosticTitle">Diagnostic report</h3>
+  <p>Review this report before copying or sharing it. It excludes GPS coordinates, saved places, passwords and access tokens.</p>
+  <pre id="diagnosticText"></pre>
+  <div class="detail-actions"><button type="button" class="btn btn-accent" id="btnCopyDiagnostics">Copy report</button></div>
 </div>
 <div id="timelineSheet" class="timeline-overlay" aria-hidden="true">
   <section class="timeline-sheet glass" role="dialog" aria-modal="true" aria-labelledby="timelineTitle">
@@ -163,13 +209,15 @@
       <div class="field row-check"><label><input type="checkbox" id="speedWarningOn" checked/> Enable speed-limit warnings</label></div>
       <div class="field row-check"><label><input type="checkbox" id="speedWarningSound" checked/> Warning sound</label></div>
       <div class="field row-check"><label><input type="checkbox" id="speedWarningVibration" checked/> Short vibration</label></div>
+      <div class="field row-check"><label><input type="checkbox" id="tutorialAgain" checked/> Show welcome guide on next launch</label></div>
       <div class="field"><label>Vehicle profile</label><select id="vehicleProfile"><option value="car">Car</option><option value="motorcycle">Motorcycle</option><option value="taxi">Taxi</option><option value="truck">Truck</option></select></div>
       <div class="field"><label>Fuel use (L / 100 km)</label><input id="fuelConsumption" type="number" min="3" max="30" step="0.1" value="8"/></div>
       <div class="field"><label>Fuel price (R / litre)</label><input id="fuelPriceZar" type="number" min="1" max="80" step="0.1" value="24.5"/></div>
+      <div class="field"><label>Nearby search radius</label><select id="searchRadiusKm"><option value="1">1 km</option><option value="3" selected>3 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="25">25 km</option></select></div>
       <div class="field"><label>Saved destinations</label><button type="button" class="btn btn-ghost" id="btnSetHomeHere" style="width:100%">Set current location as Home</button><button type="button" class="btn btn-ghost" id="btnSetWorkHere" style="width:100%;margin-top:8px">Set current location as Work</button></div>
     </section>
     <section class="settings-panel" data-panel="appearance">
-      <div class="field"><label>Map style</label><select id="mapStyle"><option value="dark">Night Drive</option><option value="night">Night Drive</option><option value="liberty">Day Streets</option><option value="bright">Classic Bright</option><option value="city3d">Dark 3D City</option></select></div>
+      <div class="field"><label>Map style</label><select id="mapStyle"><option value="dark">Night Drive</option><option value="night">Night Drive</option><option value="liberty">Day Streets</option><option value="bright">Classic Bright</option><option value="city3d">Dark 3D City</option><option value="satellite">Satellite imagery</option><option value="hybrid">Hybrid imagery + labels</option><option value="terrain">Topographic terrain</option></select></div>
       <div class="field row-check"><label><input type="checkbox" id="buildings3d" checked/> Show 3D buildings</label></div>
       <div class="field row-check"><label><input type="checkbox" id="buildingLabels" checked/> Show building names (where mapped)</label></div>
       <div class="field"><label>Route color</label><select id="routeColor"><option value="#24d8ff">Nova Cyan</option><option value="#f0c35c">Amber Gold</option><option value="#6ecf9a">Mint</option><option value="#7eb6ff">Ice Blue</option></select></div>
@@ -189,21 +237,33 @@
       <div class="field"><button type="button" class="btn btn-ghost" id="btnBackupExport" style="width:100%">Save backup to phone</button><button type="button" class="btn btn-ghost" id="btnBackupImport" style="width:100%;margin-top:8px">Restore backup from phone</button></div>
     </section>
     <section class="settings-panel" data-panel="about">
-      <div class="about-card" id="diagCard"><strong>Diagnostics</strong><span id="diagInfo">Loading…</span></div>
-      <div class="about-card"><strong>NovaNav</strong><span id="aboutBuild">DEV BUILD</span><small>NovaNav by Novera Technologies · Map data © OpenStreetMap / Esri</small></div>
+      <div class="about-card" id="diagCard"><strong>Diagnostics</strong><span id="diagInfo">Loading…</span><button type="button" class="btn btn-ghost" id="btnReviewDiagnostics">Review diagnostic report</button></div>
+      <div class="about-card"><strong>NovaNav</strong><span id="aboutBuild">DEV BUILD</span><small id="aboutVersion">Checking app version…</small><small>NovaNav by Novera Technologies · Map data © OpenStreetMap / Esri</small></div>
       <div class="about-card"><strong>Novera Technologies</strong><span>Parent company</span><small>Package ID: com.wonder.navigation</small></div>
     </section>
     <button type="button" class="btn btn-accent close" id="btnCloseSettings">Save & close</button>
   </div>
 </div>
 <div class="panel detail glass" id="detail">
-  <button type="button" class="close-x" id="btnCloseDetail">×</button>
+  <button type="button" class="close-x" id="btnCloseDetail" aria-label="Close place details">×</button>
   <div class="detail-type" id="detailType"></div>
   <h3 id="detailName"></h3>
   <p class="detail-addr" id="detailAddr"></p>
+  <div class="detail-photo" id="detailPhoto" hidden>
+    <img id="detailPhotoImg" alt="Photo of this place" loading="lazy"/>
+    <p id="detailPhotoCredit"></p>
+  </div>
+  <div id="detailMeta"></div>
   <div class="detail-actions">
     <button type="button" class="btn btn-accent" id="btnGoHere">Start navigation</button>
     <button type="button" class="btn btn-ghost" id="btnFav">★ Save</button>
+    <button type="button" class="btn btn-ghost" id="btnAddStop">＋ Add stop</button>
+    <button type="button" class="btn btn-ghost" id="btnSetHome">Set Home</button>
+    <button type="button" class="btn btn-ghost" id="btnSetWork">Set Work</button>
+    <button type="button" class="btn btn-ghost" id="btnCallPlace" hidden>Call</button>
+    <button type="button" class="btn btn-ghost" id="btnWebsitePlace" hidden>Website</button>
+    <button type="button" class="btn btn-ghost" id="btnCopyAddress">Copy address</button>
+    <button type="button" class="btn btn-ghost" id="btnSharePlace">Share place</button>
   </div>
 </div>
 <script>
@@ -218,11 +278,8 @@
   function boot(){
     loadMapLibre()
       .then(function(){return load('sounds-intro.js').catch(function(){});})
-      .then(function(){return load('wn-patch.js').catch(function(){});})
-      .then(function(){return load('wn-map-boot.js').catch(function(){});})
+      .then(function(){return load('wn-map-provider.js');})
       .then(function(){return load('app.js');})
-      .then(function(){return load('wn-force-osm.js').catch(function(){});})
-      .then(function(){return load('wn-app-fix.js').catch(function(){});})
       .then(function(){return load('wn-nav-seq.js').catch(function(){});})
       .then(function(){return load('wn-features.js').catch(function(){});})
       .then(function(){return load('wn-novanav-brand.js').catch(function(){});})

@@ -23,7 +23,7 @@ object UpdateNotifications {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Notifies you when a new Wonder Navigation APK is available."
+                    description = "Notifies you when a new NovaNav APK is available."
                 },
             )
         }
@@ -99,9 +99,9 @@ class ReleaseCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         )
         val notification = NotificationCompat.Builder(applicationContext, UpdateNotifications.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("Wonder Navigation update available")
-            .setContentText("DEV BUILD $tag is ready. Open Wonder Navigation to download it.")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("A newer Wonder Navigation APK ($tag) is available. Open the app to download and install it."))
+            .setContentTitle("NovaNav update available")
+            .setContentText("DEV BUILD $tag is ready. Open NovaNav to download it.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("A newer NovaNav APK ($tag) is available. Open the app to download and install it."))
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
