@@ -51,7 +51,8 @@
   function bind(id, event, fn) { var n = el(id); if (n) n[event] = fn; }
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
   let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", animId = 0, currentDetail = null, audioCtx = null, lastSfxAt = 0;
-  let userCountry = "za";
+  let userCountry = null;
+  let countryLookupPromise = null;
   let detailImageToken = 0;
   let searchRequestId = 0;
   function applyAccent() {
@@ -258,12 +259,13 @@
   }
   async function reverse(lng, lat) {
     try {
-      var r = await fetch(NOM + "/reverse?format=jsonv2&lat=" + lat + "&lon=" + lng + "&zoom=17&addressdetails=1", { headers: { Accept: "application/json" } });
+      // Reverse geocoding is used only to infer a country; coordinates stay in memory.
+      var r = await fetch(NOM + "/reverse?format=jsonv2&lat=" + lat + "&lon=" + lng + "&zoom=10&addressdetails=1", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
       if (!r.ok) return null;
       var j = await r.json();
       if (j.address) {
         var cc = (j.address.country_code || "").toLowerCase();
-        if (cc) userCountry = cc;
+        if (/^[a-z]{2}$/.test(cc)) { userCountry = cc; window.__wnCountry = cc; }
       }
       return j.name || j.display_name || null;
     } catch (e) { return null; }
@@ -279,12 +281,17 @@
     } catch (e) {}
   }
   function metersBetween(lon1, lat1, lon2, lat2) {
+    if (![lon1, lat1, lon2, lat2].every(Number.isFinite) ||
+        Math.abs(lon1) > 180 || Math.abs(lon2) > 180 || Math.abs(lat1) > 90 || Math.abs(lat2) > 90) return Infinity;
     var rad = Math.PI / 180, dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
     var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
       Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    // Roundoff can put haversine a just outside [0, 1], making the distance NaN.
+    a = Math.max(0, Math.min(1, a));
     return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
   function onFix(lng, lat, acc, heading, speed) {
+    if (!Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng) > 180 || Math.abs(lat) > 90) return;
     var accuracy = Number.isFinite(acc) ? acc : 999;
     var measuredSpeed = Number.isFinite(speed) && speed >= 0 ? speed : 0;
     if (accuracy > 60) return;
@@ -407,7 +414,7 @@
     var tags = element.tags || {}, center = element.center || element;
     if (center.lat == null || center.lon == null) return null;
     var name = tags.brand || tags.name || tags.operator || tags.amenity || tags.shop || tags.tourism || "Place";
-    var address = { road: tags["addr:street"] || "", suburb: tags["addr:suburb"] || "", city: tags["addr:city"] || "", state: tags["addr:state"] || "", country: tags["addr:country"] || "South Africa" };
+    var address = { road: tags["addr:street"] || "", suburb: tags["addr:suburb"] || "", city: tags["addr:city"] || "", state: tags["addr:state"] || "", country: tags["addr:country"] || "" };
     var display = [name, address.road, address.suburb, address.city, address.state, address.country].filter(Boolean).join(", ");
     var mainKey = Object.keys(tags).find(function (k) { return ["amenity","shop","tourism","leisure","office","healthcare","highway","place"].indexOf(k) >= 0; }) || "place";
     return { lat: String(center.lat), lon: String(center.lon), name: name, display_name: display, type: tags[mainKey] || mainKey, class: mainKey, address: address, extratags: tags, namedetails: { name: tags.name || name }, osm_type: element.type, osm_id: element.id, _overpass: true };
@@ -484,25 +491,30 @@
     el("hits").classList.add("show"); el("hits").innerHTML = '<div class="row search-progress"><small>Finding places near you…</small></div>';
     el("routes").classList.remove("show"); el("detail").classList.remove("show"); sfx("search");
     try {
-      var queryText = categoryQuery(raw), cc = userCountry || "za", list = [];
+      // If GPS is already known, give its reverse-geocode a brief head start; without
+      // a country code we search with GPS bias only, never an invented country.
+      if (!userCountry && fix && countryLookupPromise) {
+        await Promise.race([countryLookupPromise, new Promise(function (resolve) { setTimeout(resolve, 1200); })]);
+      }
+      var queryText = categoryQuery(raw), cc = userCountry || "", list = [];
       var localPromise = searchLocalOpenStreetMap(raw, requestId).catch(function () { return []; });
       var photonUrl = "https://photon.komoot.io/api/?q=" + encodeURIComponent(queryText) + "&limit=25&lang=en" + (fix ? "&lat=" + fix.lat + "&lon=" + fix.lng : "");
       var photonPromise = fetch(photonUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6500) }).then(function (r) {
         if (!r.ok) throw new Error("Photon HTTP " + r.status);
         return r.json();
       }).then(function (data) {
-        return (data.features || []).map(photonPlace).filter(Boolean).filter(function (x) { return !cc || !x.address.country_code || x.address.country_code === cc; });
+        return (data.features || []).map(photonPlace).filter(Boolean).filter(function (x) { return !cc || x.address.country_code === cc; });
       }).catch(function (error) { console.warn("Photon search:", error); return []; });
       var normalizedSearch = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
       var usavePhotonPromise = normalizedSearch === "usave" || normalizedSearch === "shopriteusave"
         ? Promise.all(["U Save","U-Save"].map(function(alias){
             return fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(alias)+"&limit=15&lang=en"+(fix?"&lat="+fix.lat+"&lon="+fix.lng:""),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(6500)})
-              .then(function(r){return r.ok?r.json():{features:[]};}).then(function(data){return(data.features||[]).map(photonPlace).filter(Boolean);}).catch(function(){return[];});
+              .then(function(r){return r.ok?r.json():{features:[]};}).then(function(data){return(data.features||[]).map(photonPlace).filter(Boolean).filter(function(x){return !cc || x.address.country_code===cc;});}).catch(function(){return[];});
           })).then(function(groups){return groups.reduce(function(all,group){return all.concat(group);},[]);})
         : Promise.resolve([]);
       var d = fix && !wide ? 0.027 : null;
       var viewbox = d != null ? "&viewbox=" + (fix.lng-d) + "," + (fix.lat+d) + "," + (fix.lng+d) + "," + (fix.lat-d) + "&bounded=1" : "";
-      var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) + "&limit=25&addressdetails=1&extratags=1&namedetails=1&countrycodes=" + encodeURIComponent(cc) + viewbox;
+      var nomUrl = NOM + "/search?format=jsonv2&q=" + encodeURIComponent(queryText) + "&limit=25&addressdetails=1&extratags=1&namedetails=1" + (cc ? "&countrycodes=" + encodeURIComponent(cc) : "") + viewbox;
       var nomPromise = fetch(nomUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6500) }).then(function (r) {
         if (!r.ok) throw new Error("Nominatim HTTP " + r.status);
         return r.json();
@@ -572,7 +584,7 @@
     var name = getPlaceName(item), address = item.address || {};
     var area = address.suburb || address.city || address.town || address.state || "";
     var brand = (item.extratags && (item.extratags.brand || item.extratags.operator)) || name;
-    var queries = [name + (area ? " " + area : "") + " South Africa", name + " " + (address.city || address.town || "") + " location", brand + (area ? " " + area : "") + " business"];
+    var queries = [name + (area ? " " + area : "") + (address.country ? " " + address.country : ""), name + " " + (address.city || address.town || "") + " location", brand + (area ? " " + area : "") + " business"];
     function showImage(url, sourceTitle, sourceUrl) {
       return new Promise(function (resolve) {
         if (!url || token !== detailImageToken) { resolve(false); return; }
@@ -1143,8 +1155,9 @@
     map = new maplibregl.Map({
       container: "map",
       style: STYLES[cfg.mapStyle] || DARK_STYLE,
-      center: [28.0473, -26.2041],
-      zoom: 12.5,
+      // Neutral overview only until a validated device GPS fix recentres the map.
+      center: [0, 0],
+      zoom: 2,
       pitch: cfg.pitch,
       attributionControl: true,
       fadeDuration: 0,
@@ -1179,14 +1192,25 @@
       }
     }, 15000);
     if (navigator.geolocation) {
-      navigator.geolocation.watchPosition(function (p) {
-        onFix(p.coords.longitude, p.coords.latitude, p.coords.accuracy, p.coords.heading, p.coords.speed);
-        if (!window._revDone) {
+      function handlePosition(p) {
+        var c = p && p.coords;
+        if (!c) return;
+        onFix(c.longitude, c.latitude, c.accuracy, c.heading, c.speed);
+        // Use only valid, accurate device fixes for location-derived services.
+        if (!window._revDone && Number.isFinite(c.longitude) && Number.isFinite(c.latitude) &&
+            Math.abs(c.longitude) <= 180 && Math.abs(c.latitude) <= 90 &&
+            Number.isFinite(c.accuracy) && c.accuracy <= 60) {
           window._revDone = true;
-          reverse(p.coords.longitude, p.coords.latitude).then(function (n) { if (n) { var pl = el("place"); if (pl) pl.textContent = n.split(",")[0]; } });
-          weather(p.coords.latitude, p.coords.longitude);
+          countryLookupPromise = reverse(c.longitude, c.latitude);
+          countryLookupPromise.then(function (n) { if (n) { var pl = el("place"); if (pl) pl.textContent = n.split(",")[0]; } });
+          weather(c.latitude, c.longitude);
         }
-      }, function () { status("Enable location for navigation"); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+      }
+      // Ask for a fresh fix immediately; keep watching for improved/moving fixes.
+      navigator.geolocation.getCurrentPosition(handlePosition, function () {},
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 });
+      navigator.geolocation.watchPosition(handlePosition, function () { status("Enable location for navigation"); },
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 });
     }
   }
   bind("form", "onsubmit", function (e) { e.preventDefault(); search(el("q").value); });

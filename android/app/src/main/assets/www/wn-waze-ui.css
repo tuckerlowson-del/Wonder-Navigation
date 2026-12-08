@@ -508,3 +508,87 @@ html, body {
 
 button { touch-action: manipulation !important; }
 button:active { filter: brightness(1.08) !important; }
+
+/* Quiet finishing pass: clearer interaction states without touching the map. */
+:root {
+  --nn-focus: #F7D774;
+  --nn-glass-edge: rgba(185, 220, 248, 0.2);
+}
+
+#hud .brand,
+.panel.maneuver,
+.panel.journey,
+.panel.speed,
+#routebar,
+#detail,
+#hits,
+#routes,
+#settings .sheet,
+#settings .settings-sheet {
+  border-color: var(--nn-glass-edge) !important;
+}
+
+.cats button {
+  min-height: 44px !important;
+}
+
+#hud button:focus-visible,
+.bottom button:focus-visible,
+#routebar button:focus-visible,
+#detail button:focus-visible,
+#settings button:focus-visible,
+#settings input:focus-visible,
+#settings select:focus-visible,
+#settings textarea:focus-visible {
+  outline: 3px solid var(--nn-focus) !important;
+  outline-offset: 3px !important;
+}
+
+.search:focus-within {
+  box-shadow: 0 0 0 3px rgba(0, 153, 204, 0.72), 0 12px 32px rgba(0, 0, 0, 0.35) !important;
+}
+
+#hud .tools .tool:disabled,
+.bottom button:disabled,
+#routebar button:disabled,
+#detail button:disabled {
+  opacity: 0.56 !important;
+  cursor: not-allowed !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #hud .tools .tool,
+  .cats button,
+  .search .go,
+  #routebar button,
+  #detail .detail-actions .btn {
+    transition: background-color 140ms ease, border-color 140ms ease,
+      box-shadow 140ms ease, filter 140ms ease !important;
+  }
+}
+
+@media (forced-colors: active) {
+  #hud .brand,
+  .panel.maneuver,
+  .panel.journey,
+  .panel.speed,
+  .search,
+  #hits,
+  #routes,
+  #routebar,
+  #detail,
+  #settings .sheet,
+  #settings .settings-sheet {
+    border: 1px solid CanvasText !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  #hud button:focus-visible,
+  .bottom button:focus-visible,
+  #routebar button:focus-visible,
+  #detail button:focus-visible,
+  #settings button:focus-visible {
+    outline-color: Highlight !important;
+  }
+}
