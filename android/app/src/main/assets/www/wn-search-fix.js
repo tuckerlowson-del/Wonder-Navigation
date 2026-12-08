@@ -25,7 +25,7 @@
       mapEl.style.height = "100%";
     }
 
-    // Patch Nominatim fetch — SA bias + real names + GPS viewbox
+    // Preserve the app-selected country (if known), real names and GPS viewbox
     var originalFetch = window.fetch;
     if (typeof originalFetch === "function" && !window.__wnFetchPatched) {
       window.__wnFetchPatched = true;
@@ -34,9 +34,8 @@
           var url = String(input || "");
           if (/nominatim\.openstreetmap\.org\/search/i.test(url)) {
             var fix = window.__wnFix || window.fix || null;
-            if (!/[?&]countrycodes=/i.test(url)) {
-              url += (url.indexOf("?") >= 0 ? "&" : "?") + "countrycodes=za";
-            }
+            // No country parameter is intentional until GPS reverse geocoding succeeds.
+            // Never fall back to a hard-coded country when location is unavailable.
             if (!/[?&]namedetails=/i.test(url)) {
               url += "&namedetails=1&extratags=1&addressdetails=1";
             }
