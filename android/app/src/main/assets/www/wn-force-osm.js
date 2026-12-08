@@ -1,6 +1,6 @@
 (function(){
   try {
-    // Never use Carto / MapTiler / Mapbox — they watermark or demand keys.
+    // Never use Carto / MapTiler / Mapbox / OpenFreeMap / Stadia — they watermark or demand keys.
     var STYLE = {
       version: 8,
       name: "NovaNav Free Dark",
@@ -43,6 +43,26 @@
         ml.style.opacity = "0";
         ml.style.pointerEvents = "none";
       }
+    }
+
+    function isBadStyle(style) {
+      try {
+        var s = typeof style === "string" ? style : JSON.stringify(style || {});
+        return /carto|maptiler|mapbox|openfreemap|stadia/i.test(s);
+      } catch (e) { return false; }
+    }
+
+    // Monkey-patch Map.prototype.setStyle so Settings cannot reintroduce keyed tiles
+    if (typeof maplibregl !== "undefined" && maplibregl.Map && maplibregl.Map.prototype && !maplibregl.Map.prototype.__wnSetStylePatched) {
+      var originalSetStyle = maplibregl.Map.prototype.setStyle;
+      maplibregl.Map.prototype.setStyle = function (style, options) {
+        if (isBadStyle(style)) {
+          console.warn("[NovaNav] Blocked keyed map style; using free Esri tiles");
+          style = STYLE;
+        }
+        return originalSetStyle.call(this, style, options);
+      };
+      maplibregl.Map.prototype.__wnSetStylePatched = true;
     }
 
     function force(m) {
