@@ -63,14 +63,14 @@
       <button type="button" id="btnNorth" class="tool" title="North up" aria-label="North up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 6 16-6-4-6 4 6-16Z"/><path d="M12 3v12"/></svg></button>
       <button type="button" id="btnFollow" class="tool on" title="Follow" aria-label="Follow location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
       <button type="button" id="btn3d" class="tool on" title="3D tilt" aria-label="Toggle 3D view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg></button>
-      <button type="button" id="btnVoice" class="tool" title="Voice" aria-label="Toggle voice guidance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M17 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg></button>
+      <button type="button" id="btnVoice" class="tool" title="Voice guidance on" aria-label="Voice guidance on" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M17 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg></button>
     </div>
   </div>
   <div class="panel maneuver glass" id="maneuver">
-    <div class="ic" id="maneuverIcon">↑</div>
+    <div class="ic" id="maneuverIcon" aria-hidden="true">↑</div>
     <div class="maneuver-body">
       <div class="d" id="maneuverDist"></div>
-      <div class="x" id="maneuverText"></div>
+      <div class="x" id="maneuverText" role="status" aria-live="polite" aria-atomic="true"></div>
     </div>
   </div>
   <div class="panel journey glass" id="journey">
@@ -279,6 +279,7 @@
     loadMapLibre()
       .then(function(){return load('sounds-intro.js').catch(function(){});})
       .then(function(){return load('wn-map-provider.js');})
+      .then(function(){return load('wn-guidance.js');})
       .then(function(){return load('app.js');})
       .then(function(){return load('wn-nav-seq.js').catch(function(){});})
       .then(function(){return load('wn-features.js').catch(function(){});})

@@ -70,6 +70,9 @@
   window.addEventListener("online", function () { updateNetworkStatus(true); });
   updateNetworkStatus(false);
   let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", currentDetail = null, audioCtx = null, lastSfxAt = 0;
+  let routeRequestId = 0, activeRouteController = null, guidanceUnavailable = false;
+  let latestFixAccuracy = Infinity, latestFixAt = 0;
+  const MAX_GUIDANCE_ACCURACY_METERS = 35, MAX_GUIDANCE_FIX_AGE_MS = 8000;
   let locationWatchId = null;
   let userCountry = "za";
   let detailImageToken = 0;
@@ -228,9 +231,10 @@
     var m = Math.round(s / 60);
     return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min";
   }
-  function speak(text) {
-    if (!cfg.voiceOn || !text || text === lastSpoken) return;
-    lastSpoken = text;
+  function speak(text, dedupeKey) {
+    var key = dedupeKey || text;
+    if (!cfg.voiceOn || !text || key === lastSpoken) return;
+    lastSpoken = key;
     try {
       if (window.WonderNative && window.WonderNative.speak) { window.WonderNative.speak(text, cfg.voiceURI || "", cfg.voiceRate); return; }
       if (!window.speechSynthesis) return;
@@ -240,6 +244,57 @@
       if (v) u.voice = v;
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     } catch (e) {}
+  }
+  function cancelSpeech() {
+    lastSpoken = "";
+    try { if (window.WonderNative && window.WonderNative.stopSpeech) window.WonderNative.stopSpeech(); } catch (e) {}
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  function syncVoiceButton() {
+    var button = el("btnVoice");
+    if (!button) return;
+    var label = cfg.voiceOn ? "Voice guidance on" : "Voice guidance muted";
+    button.setAttribute("aria-pressed", cfg.voiceOn ? "true" : "false");
+    button.setAttribute("aria-label", label);
+    button.title = label;
+  }
+  function setGuidanceUnavailable(message) {
+    if (!guidanceUnavailable) cancelSpeech();
+    guidanceUnavailable = true;
+    var card = el("maneuver"), text = el("maneuverText"), distance = el("maneuverDist"), icon = el("maneuverIcon");
+    if (card) card.setAttribute("data-guidance-unavailable", "true");
+    if (text && text.textContent !== message) text.textContent = message;
+    if (distance) distance.textContent = "";
+    if (icon) icon.textContent = "…";
+  }
+  function clearGuidanceUnavailable() {
+    guidanceUnavailable = false;
+    var card = el("maneuver");
+    if (card) card.removeAttribute("data-guidance-unavailable");
+  }
+  function isReliableGuidanceFix(candidate, now) {
+    var currentTime = now == null ? Date.now() : now;
+    return !!candidate && Number.isFinite(Number(candidate.acc)) && Number(candidate.acc) <= MAX_GUIDANCE_ACCURACY_METERS &&
+      Number.isFinite(Number(candidate.at)) && currentTime - Number(candidate.at) <= MAX_GUIDANCE_FIX_AGE_MS &&
+      latestFixAccuracy <= MAX_GUIDANCE_ACCURACY_METERS && currentTime - latestFixAt <= MAX_GUIDANCE_FIX_AGE_MS;
+  }
+  function distanceToRouteMeters(lng, lat, coordinates) {
+    if (!Array.isArray(coordinates) || !coordinates.length) return Infinity;
+    if (coordinates.length === 1) return metersBetween(lng, lat, coordinates[0][0], coordinates[0][1]);
+    var stride = Math.max(1, Math.ceil((coordinates.length - 1) / 500));
+    var best = Infinity, latitudeScale = 110540, longitudeScale = 111320 * Math.cos(Number(lat) * Math.PI / 180);
+    for (var i = 0; i < coordinates.length - 1; i += stride) {
+      var a = coordinates[i], b = coordinates[Math.min(coordinates.length - 1, i + stride)];
+      if (!Array.isArray(a) || !Array.isArray(b)) continue;
+      var ax = (Number(a[0]) - lng) * longitudeScale, ay = (Number(a[1]) - lat) * latitudeScale;
+      var bx = (Number(b[0]) - lng) * longitudeScale, by = (Number(b[1]) - lat) * latitudeScale;
+      var dx = bx - ax, dy = by - ay, lengthSquared = dx * dx + dy * dy;
+      var fraction = lengthSquared ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSquared)) : 0;
+      var projectedLng = Number(a[0]) + fraction * (Number(b[0]) - Number(a[0]));
+      var projectedLat = Number(a[1]) + fraction * (Number(b[1]) - Number(a[1]));
+      best = Math.min(best, metersBetween(lng, lat, projectedLng, projectedLat));
+    }
+    return best;
   }
   function fillVoices() {
     var sel = el("voiceSel"); if (!sel) return;
@@ -314,17 +369,23 @@
   }
   let onFix = function (lng, lat, acc, heading, speed) {
     var accuracy = Number.isFinite(acc) ? acc : 999;
+    latestFixAccuracy = accuracy;
+    latestFixAt = Date.now();
     var measuredSpeed = Number.isFinite(speed) && speed >= 0 ? speed : 0;
-    if (accuracy > 60) return;
+    if (accuracy > 60) {
+      if (session && !session.pendingReveal) setGuidanceUnavailable("Guidance temporarily unavailable — GPS accuracy is poor");
+      return;
+    }
     var previous = fix;
     var moved = previous ? metersBetween(previous.lng, previous.lat, lng, lat) : Infinity;
     var stationaryNoise = !!previous && measuredSpeed < 1.3 &&
       moved < Math.max(12, Math.min(40, Math.max(accuracy, previous.acc || 0) * 0.8));
     if (stationaryNoise) {
-      // GPS drift while parked is not movement; hold the last trusted position and heading.
+      // Keep the parked position, but still record the latest fix quality and age for guidance gating.
       speed = 0;
       lng = previous.lng; lat = previous.lat;
       heading = previous.heading;
+      fix = { lng: lng, lat: lat, acc: accuracy, heading: heading, speed: 0, at: Date.now() };
     } else {
       speed = accuracy <= 35 ? measuredSpeed : 0;
       // Android's GPS course/heading is unreliable at walking speed and while stationary.
@@ -1102,7 +1163,10 @@
     return steps;
   }
   let routeTo = async function (dest) {
-    if (!fix) { status("Need GPS fix first"); sfx("error"); return; }
+    if (!fix || latestFixAccuracy > 60 || Date.now() - latestFixAt > 15000) {
+      if (session) setGuidanceUnavailable("Guidance temporarily unavailable — waiting for GPS");
+      status("Need a recent, usable GPS fix first"); sfx("error"); return;
+    }
     if (!map) return;
     var finalDestination = {
       name: dest && dest.name || "Destination",
@@ -1118,20 +1182,33 @@
       return;
     }
     var waypoints = [{ name: "Current location", lat: fix.lat, lng: fix.lng }].concat(stops, [finalDestination]);
+    if (activeRouteController) activeRouteController.abort();
+    var requestId = ++routeRequestId;
+    var routeController = new AbortController();
+    activeRouteController = routeController;
+    cancelSpeech();
+    if (session) {
+      session.pendingRouteChange = true;
+      setGuidanceUnavailable("Recalculating route — guidance paused");
+    }
     window.__NOVANAV_ROUTE_STATUS = "routing";
     status(stops.length ? "Planning route with " + stops.length + " stops…" : "Finding best routes…");
     try {
       var coordinatePath = waypoints.map(function (point) { return point.lng + "," + point.lat; }).join(";");
       var url = OSRM + "/route/v1/driving/" + coordinatePath + "?overview=full&geometries=geojson&steps=true&alternatives=true";
-      var routeController = new AbortController();
       var routeTimeout = setTimeout(function () { routeController.abort(); }, 15000);
       var response;
       try { response = await fetch(url, { signal: routeController.signal }); }
       finally { clearTimeout(routeTimeout); }
+      if (requestId !== routeRequestId) return;
       if (!response.ok) throw new Error("Routing service returned HTTP " + response.status);
       var data = await response.json();
+      if (requestId !== routeRequestId) return;
       if (!data.routes || !data.routes[0]) throw new Error("No route was returned for these stops");
       await waitForMapStyle();
+      if (requestId !== routeRequestId) return;
+      if (activeRouteController === routeController) activeRouteController = null;
+      clearGuidanceUnavailable();
       var alternatives = data.routes.slice().sort(function (a, b) { return a.duration - b.duration; });
       var route = alternatives[0];
       session = {
@@ -1178,9 +1255,16 @@
         status("");
       }, 1400);
     } catch (error) {
+      if (requestId !== routeRequestId) return;
+      if (activeRouteController === routeController) activeRouteController = null;
       window.__NOVANAV_ROUTE_STATUS = "unavailable";
       window.__NOVANAV_LAST_ROUTE_ERROR = String(error && error.message || error).slice(0, 180);
       status("Routing failed — check the connection or stop locations.");
+      if (session) {
+        session.pendingRouteChange = false;
+        if (isReliableGuidanceFix(fix)) updateGuide(fix.lng, fix.lat);
+        else setGuidanceUnavailable("Guidance temporarily unavailable — waiting for GPS");
+      }
       sfx("error");
     }
   };
@@ -1242,18 +1326,8 @@
     steps.forEach(function (step, index) {
       var maneuver = step.maneuver || {};
       var type = maneuver.type || "continue";
-      var modifier = (maneuver.modifier || "").replace(/_/g, " ");
       var road = step.name || "";
-      var title;
-      if (type === "depart") title = "Start your journey";
-      else if (type === "roundabout" || type === "rotary" || type === "exit roundabout") title = modifier ? "At the roundabout, " + modifier : "Continue through the roundabout";
-      else if (type === "merge") title = modifier ? "Merge " + modifier : "Merge";
-      else if (type === "on ramp") title = "Take the entrance ramp";
-      else if (type === "off ramp") title = "Take the exit ramp";
-      else if (type === "fork") title = modifier ? "Keep " + modifier + " at the fork" : "Keep at the fork";
-      else if (type === "turn" || type === "end of road") title = modifier ? "Turn " + modifier : "Turn";
-      else if (type === "arrive") title = "Arrive at your destination";
-      else title = road ? "Continue on " + road : "Continue straight";
+      var title = window.NovaNavGuidance.normalizeManeuver(step).displayText;
       var row = document.createElement("article");
       row.className = "timeline-step" + (index < (session.currentStep || 0) ? " is-done" : "") +
         (index === (session.currentStep || 0) ? " is-current" : "");
@@ -1581,6 +1655,20 @@
   window.openUpdateSheet = function () { showUpdateSheet(); checkForUpdates(true); };
   let updateGuide = function (lng, lat) {
     if (!session || !session.steps || session.pendingReveal) return;
+    if (session.pendingRouteChange) {
+      setGuidanceUnavailable("Recalculating route — guidance paused");
+      return;
+    }
+    if (!isReliableGuidanceFix(fix)) {
+      setGuidanceUnavailable("Guidance temporarily unavailable — waiting for a reliable GPS fix");
+      return;
+    }
+    var routeDistance = distanceToRouteMeters(lng, lat, session.coords);
+    if (!Number.isFinite(routeDistance) || routeDistance > Math.max(70, Number(fix.acc) * 2)) {
+      setGuidanceUnavailable("Guidance temporarily unavailable — route position is uncertain");
+      return;
+    }
+    clearGuidanceUnavailable();
     var steps = session.steps;
     var startAt = Math.max(0, session.currentStep || 0);
     var best = startAt, bestD = Infinity;
@@ -1599,37 +1687,39 @@
     var candidateAlreadyAnnounced = session._spoken && Object.keys(session._spoken).some(function (key) {
       return key.indexOf(best + ":" + candidateType + ":") === 0;
     });
-    if (bestD < 35 && best + 1 < steps.length &&
+    var passRadius = Math.max(35, Math.min(60, Number(fix.acc) * 1.5));
+    if (bestD < passRadius && best + 1 < steps.length &&
         (!candidateIsStopArrival || candidateAlreadyAnnounced)) idx = best + 1;
     session.currentStep = idx;
     updateTimelineProgress();
     var step = steps[idx];
-    if (!step) return;
-    var maneuverLocation = step.maneuver && step.maneuver.location;
-    var dist = maneuverLocation ? metersBetween(lng, lat, maneuverLocation[0], maneuverLocation[1]) : (step.distance || 0);
-    var type = (step.maneuver && step.maneuver.type) || "";
-    var modifier = (step.maneuver && step.maneuver.modifier) || "";
-    var road = step.name || "";
-    var base = "";
+    if (!step || !step.maneuver || !Array.isArray(step.maneuver.location)) {
+      setGuidanceUnavailable("Guidance temporarily unavailable — route instruction is incomplete");
+      return;
+    }
+    var dist = window.NovaNavGuidance.distanceToManeuverMeters({ lng: lng, lat: lat, acc: fix.acc }, steps, Math.max(0, startAt - 1), idx);
+    if (!Number.isFinite(dist)) {
+      setGuidanceUnavailable("Guidance temporarily unavailable — route distance is uncertain");
+      return;
+    }
+    var maneuver = window.NovaNavGuidance.normalizeManeuver(step);
+    var type = maneuver.type;
+    var modifier = maneuver.modifier;
+    var base = maneuver.instruction;
+    var icon = maneuver.icon;
     var isIntermediateArrival = (type === "arrive" || type === "notification") &&
       session.stops && step._legIndex < session.stops.length;
     if (isIntermediateArrival) {
       var reachedStop = session.stops[step._legIndex];
       base = "You have reached " + (reachedStop && reachedStop.name || "your stop") + ". Continue to the next stop.";
-    } else if (type === "arrive" || type === "notification") base = "You have arrived at your destination";
-    else if (type === "depart") base = "Head " + (modifier || "forward") + (road ? " on " + road : "");
-    else if (type === "turn" || type === "end of road" || type === "fork" || type === "off ramp" || type === "on ramp" || type === "roundabout" || type === "rotary" || type === "exit roundabout" || type === "merge") {
-      var dir = modifier || type;
-      base = "Turn " + dir.replace(/_/g, " ");
-      if (road) base += " onto " + road;
-    } else if (type === "continue" || type === "new name") {
-      base = road ? "Continue on " + road : "Continue straight";
-    } else {
-      base = (step.maneuver && step.maneuver.instruction) || (road ? "Continue on " + road : "Continue");
+      maneuver.displayText = base;
+      maneuver.spokenText = base;
+      icon = "◎";
     }
-    base = base.replace(/\s+/g, " ").trim();
     el("maneuverDist").textContent = fmtDist(dist);
-    el("maneuverText").textContent = base;
+    el("maneuverText").textContent = maneuver.displayText;
+    var maneuverIcon = el("maneuverIcon");
+    if (maneuverIcon) maneuverIcon.textContent = icon;
     try {
       var rem = 0;
       for (var j = idx; j < steps.length; j++) rem += (steps[j].distance || 0);
@@ -1647,22 +1737,20 @@
       if (cfg.units === "mi") return Math.max(50, Math.round(m / 160.934) * 0.1).toFixed(1) + " miles";
       return Math.max(20, Math.round(m / 25) * 25) + " metres";
     }
-    var isArrival = (type === "arrive" || type === "notification") && !isIntermediateArrival;
+    var isArrival = type === "arrive" && !isIntermediateArrival;
     var bands = isArrival
-      ? [{ max: 35, code: "arrive", phrase: "You have reached your destination" }]
-      : [
-          { max: 80, code: "now", phrase: base },
-          { max: 250, code: "near", phrase: "In " + speechDistance(dist) + ", " + base.toLowerCase() },
-          { max: 600, code: "mid", phrase: "In " + speechDistance(dist) + ", " + base.toLowerCase() },
-          { max: 1500, code: "far", phrase: "In " + speechDistance(dist) + ", " + base.toLowerCase() }
-        ];
+      ? [{ max: 35, code: "arrive", maxDistance: 35 }]
+      : window.NovaNavGuidance.promptBands(step, fix.speed || 0);
     for (var b = 0; b < bands.length; b++) {
       var band = bands[b];
       if (dist <= band.max) {
         var sk = key + ":" + band.code;
         if (!session._spoken[sk]) {
           session._spoken[sk] = true;
-          speak(band.phrase);
+          var instruction = isArrival ? "You have arrived at your destination." : maneuver.spokenText;
+          var phrase = band.code === "now" || isArrival ? instruction :
+            "In " + speechDistance(dist) + ", " + instruction.charAt(0).toLowerCase() + instruction.slice(1);
+          speak(phrase, "nav:" + key + ":" + band.code);
           sfx(isArrival ? "arrive" : "turn");
         }
         break;
@@ -1893,6 +1981,7 @@
     el("pitch").value = String(cfg.pitch);
     el("pitchVal").textContent = cfg.pitch + "°";
     el("voiceOn").checked = cfg.voiceOn;
+    syncVoiceButton();
     el("soundsOn").checked = cfg.soundsOn;
     el("voiceRate").value = String(cfg.voiceRate);
     el("autoNight").checked = cfg.autoNight;
@@ -1977,8 +2066,27 @@
   bind("btnNorth", "onclick", function () { if (map) map.easeTo({ bearing: 0, duration: 500 }); });
   bind("btnFollow", "onclick", function () { follow = !follow; el("btnFollow").classList.toggle("on", follow); });
   bind("btn3d", "onclick", function () { use3d = !use3d; el("btn3d").classList.toggle("on", use3d); if (map) map.easeTo({ pitch: use3d ? cfg.pitch : 0, duration: 600 }); });
-  bind("btnVoice", "onclick", function () { cfg.voiceOn = !cfg.voiceOn; save(); sfx("ok"); speak(cfg.voiceOn ? "Voice on" : "Voice off"); });
+  bind("btnVoice", "onclick", function () {
+    cfg.voiceOn = !cfg.voiceOn;
+    if (!cfg.voiceOn) cancelSpeech();
+    syncVoiceButton();
+    save();
+    sfx("ok");
+    if (cfg.voiceOn) speak("Voice on", "voice-toggle-on");
+  });
+  if (el("voiceOn")) el("voiceOn").addEventListener("change", function () {
+    var wasOn = cfg.voiceOn;
+    cfg.voiceOn = el("voiceOn").checked;
+    if (wasOn && !cfg.voiceOn) cancelSpeech();
+    syncVoiceButton();
+    save();
+  });
   bind("btnEnd", "onclick", function () {
+    routeRequestId++;
+    if (activeRouteController) activeRouteController.abort();
+    activeRouteController = null;
+    cancelSpeech();
+    clearGuidanceUnavailable();
     if (session) { tripHistory.unshift({
         name: session.dest && session.dest.name || "Destination",
         lat: session.dest && session.dest.lat,
@@ -2114,6 +2222,11 @@
   }
   function wn3SelectRoute(index) {
     if (!session || !session.alts || !session.alts[index]) return;
+    routeRequestId++;
+    if (activeRouteController) activeRouteController.abort();
+    activeRouteController = null;
+    cancelSpeech();
+    session.pendingRouteChange = false;
     session.altIndex = index;
     var route = session.alts[index];
     session.route = route;
@@ -2135,7 +2248,9 @@
     if (button) button.setAttribute("aria-expanded", "false");
     wn3RenderRouteOptions();
     if (window.__NOVANAV_REFRESH_FUEL) window.__NOVANAV_REFRESH_FUEL();
-    speak("Alternative route selected");
+    clearGuidanceUnavailable();
+    if (isReliableGuidanceFix(fix)) updateGuide(fix.lng, fix.lat);
+    else setGuidanceUnavailable("Guidance temporarily unavailable — waiting for a reliable GPS fix");
   }
   function sameJourney(previous, next) {
     if (!previous || !previous.dest || !next || !next.dest) return false;
@@ -2170,26 +2285,13 @@
   var wn3OnFix = onFix;
   onFix = function (lng, lat, acc, heading, speed) {
     wn3OnFix(lng, lat, acc, heading, speed);
-    if (!session || session.pendingReveal || !fix) return;
+    if (!session || session.pendingReveal || !fix || !isReliableGuidanceFix(fix)) return;
     var coords = session.coords || [], nearest = Infinity;
     for (var i = 0; i < coords.length; i += Math.max(1, Math.floor(coords.length / 120))) nearest = Math.min(nearest, metersBetween(fix.lng, fix.lat, coords[i][0], coords[i][1]));
     if (nearest > 110) wn3.rerouteCount++; else wn3.rerouteCount = 0;
     if (wn3.rerouteCount >= 3 && Date.now() - (session.lastRerouteAt || 0) > 30000) {
       var destination = session.dest; session.lastRerouteAt = Date.now(); wn3.rerouteCount = 0;
       status("You left the route · recalculating…"); routeTo(destination);
-    }
-  };
-  var wn3UpdateGuide = updateGuide;
-  updateGuide = function (lng, lat) {
-    wn3UpdateGuide(lng, lat);
-    if (!session || !session.steps) return;
-    var step = session.steps[session.currentStep || 0], intersections = step && step.intersections || [];
-    var lanes = intersections[0] && intersections[0].lanes || [];
-    var valid = lanes.filter(function (lane) { return lane.valid && lane.indications && lane.indications.length; });
-    if (valid.length) {
-      var hint = valid[0].indications.map(function (v) { return String(v).replace(/_/g, " "); }).join(" / ");
-      var textNode = el("maneuverText");
-      if (textNode && !/lane/i.test(textNode.textContent)) textNode.textContent += " · Use " + hint + " lane";
     }
   };
   if (el("speedWarningThreshold")) el("speedWarningThreshold").value = String(cfg.speedWarningThreshold);
@@ -2213,7 +2315,10 @@
     var alt = el("btnAltRoute"); if (alt) alt.hidden = true;
   };
   wn3RenderLimit();
-
+  setInterval(function () {
+    if (!session || session.pendingReveal || session.pendingRouteChange) return;
+    if (!isReliableGuidanceFix(fix)) setGuidanceUnavailable("Guidance temporarily unavailable — waiting for a reliable GPS fix");
+  }, 2000);
 
   // Stage 4 — shared road safety reports.
   var WN4_API="https://wonder-navigation-reports.tuckerlowson.workers.dev",wn4Reports=[],wn4Markers=[],wn4DeviceId="",wn4LastFetch=0,wn4Busy=false;
