@@ -214,6 +214,14 @@ class MainActivity : ComponentActivity() {
             }
             override fun onPageFinished(view: WebView?, url: String?) {
                 trustedLocalPage = url?.startsWith("https://appassets.androidplatform.net/") == true
+                // Permission may be granted/denied before the WebView finishes loading.
+                // Reconcile the current native state after the page has registered its JS callback.
+                if (trustedLocalPage && !locationPermissionRequestInFlight) {
+                    view?.evaluateJavascript(
+                        "window.onNativeLocationPermissionResult && window.onNativeLocationPermissionResult(${hasLocationPermission()})",
+                        null,
+                    )
+                }
                 if (intent?.action == "com.wonder.navigation.OPEN_UPDATES" && trustedLocalPage) {
                     view?.postDelayed({ view.evaluateJavascript("window.openUpdateSheet && window.openUpdateSheet()", null) }, 500)
                 }
