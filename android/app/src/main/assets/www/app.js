@@ -1618,7 +1618,15 @@
       base = "You have reached " + (reachedStop && reachedStop.name || "your stop") + ". Continue to the next stop.";
     } else if (type === "arrive" || type === "notification") base = "You have arrived at your destination";
     else if (type === "depart") base = "Head " + (modifier || "forward") + (road ? " on " + road : "");
-    else if (type === "turn" || type === "end of road" || type === "fork" || type === "off ramp" || type === "on ramp" || type === "roundabout" || type === "rotary" || type === "exit roundabout" || type === "merge") {
+    else if (type === "fork") {
+      // A fork is a lane/branch choice, not necessarily a turn. Use Waze-style
+      // keep-left / keep-right wording so the instruction matches the road split.
+      var forkDirection = modifier.toLowerCase().replace(/_/g, " ");
+      if (forkDirection.indexOf("left") >= 0) base = "Keep left";
+      else if (forkDirection.indexOf("right") >= 0) base = "Keep right";
+      else base = "Keep straight";
+      if (road) base += " onto " + road;
+    } else if (type === "turn" || type === "end of road" || type === "off ramp" || type === "on ramp" || type === "roundabout" || type === "rotary" || type === "exit roundabout" || type === "merge") {
       var dir = modifier || type;
       base = "Turn " + dir.replace(/_/g, " ");
       if (road) base += " onto " + road;
