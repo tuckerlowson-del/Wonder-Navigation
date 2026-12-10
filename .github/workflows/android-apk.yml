@@ -45,11 +45,12 @@ jobs:
           node-version: "22"
           cache: npm
 
-      - name: Install locked web dependencies
+      - name: Synchronize and install locked web dependencies
         run: |
           set -euo pipefail
+          # Keep the lockfile aligned with package.json for manual APK builds too.
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            npm install better-auth@^1.7.30 --save
             npm audit fix
             npm audit --audit-level=high
           fi
