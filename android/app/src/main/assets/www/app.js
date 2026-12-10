@@ -70,6 +70,7 @@
   window.addEventListener("online", function () { updateNetworkStatus(true); });
   updateNetworkStatus(false);
   let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", currentDetail = null, audioCtx = null, lastSfxAt = 0;
+  let locationWatchId = null;
   let userCountry = "za";
   let detailImageToken = 0;
   let searchRequestId = 0;
@@ -1758,6 +1759,56 @@
     if (!document.hidden) applyAutoNightStyle();
   });
   window.addEventListener("focus", applyAutoNightStyle);
+  function startLocationWatch() {
+    if (!navigator.geolocation) {
+      var unavailablePlace = el("place");
+      if (unavailablePlace) unavailablePlace.textContent = "Location unavailable";
+      status("This device or WebView does not provide location services.");
+      return;
+    }
+    if (locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
+    locationWatchId = navigator.geolocation.watchPosition(function (p) {
+      var place = el("place");
+      if (place && /^(Locating…|Location permission needed|GPS unavailable|Waiting for GPS…)$/.test(place.textContent.trim())) {
+        place.textContent = "Current location";
+      }
+      status("");
+      onFix(p.coords.longitude, p.coords.latitude, p.coords.accuracy, p.coords.heading, p.coords.speed);
+      if (!window._revDone) {
+        window._revDone = true;
+        reverse(p.coords.longitude, p.coords.latitude).then(function (name) {
+          if (name) {
+            var label = el("place");
+            if (label) label.textContent = name.split(",")[0];
+          }
+        });
+        weather(p.coords.latitude, p.coords.longitude);
+      }
+    }, function (error) {
+      var place = el("place");
+      if (error && error.code === 1) {
+        if (place) place.textContent = "Location permission needed";
+        status("Allow NovaNav to access your location, then tap the location button to retry.");
+      } else if (error && error.code === 2) {
+        if (place) place.textContent = "GPS unavailable";
+        status("Location is unavailable. Turn on your phone's Location setting and try again.");
+      } else {
+        if (place) place.textContent = "Waiting for GPS…";
+        status("Waiting for a GPS signal. Try again outdoors if the signal is weak.");
+      }
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+  }
+
+  window.onNativeLocationPermissionResult = function (granted) {
+    if (granted) {
+      startLocationWatch();
+    } else {
+      var place = el("place");
+      if (place) place.textContent = "Location permission needed";
+      status("Location permission was not granted. Tap the location button to retry or enable it in Android app settings.");
+    }
+  };
+
   function initMap() {
     if (typeof maplibregl === "undefined") { status("Map library missing"); return; }
     map = new maplibregl.Map({
@@ -1809,16 +1860,7 @@
         status("Map tiles are not responding. Check your internet connection and retry.");
       }
     }, 15000);
-    if (navigator.geolocation) {
-      navigator.geolocation.watchPosition(function (p) {
-        onFix(p.coords.longitude, p.coords.latitude, p.coords.accuracy, p.coords.heading, p.coords.speed);
-        if (!window._revDone) {
-          window._revDone = true;
-          reverse(p.coords.longitude, p.coords.latitude).then(function (n) { if (n) { var pl = el("place"); if (pl) pl.textContent = n.split(",")[0]; } });
-          weather(p.coords.latitude, p.coords.longitude);
-        }
-      }, function () { status("Enable location for navigation"); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
-    }
+    startLocationWatch();
   }
   bind("form", "onsubmit", function (e) { e.preventDefault(); search(el("q").value); });
   if (el("q")) {
@@ -1921,7 +1963,17 @@
     if (fix) setPuck(fix.lng, fix.lat, fix.heading);
     el("settings").classList.remove("show");
   });
-  bind("btnLocate", "onclick", function () { if (fix && map) map.flyTo({ center: [fix.lng, fix.lat], zoom: 16, duration: 800 }); else status("Waiting for GPS location permission…"); });
+  bind("btnLocate", "onclick", function () {
+    if (fix && map) {
+      map.flyTo({ center: [fix.lng, fix.lat], zoom: 16, duration: 800 });
+      return;
+    }
+    if (window.WonderNative && typeof window.WonderNative.requestLocationPermission === "function") {
+      window.WonderNative.requestLocationPermission();
+    }
+    startLocationWatch();
+    status("Requesting location access and waiting for a GPS fix…");
+  });
   bind("btnNorth", "onclick", function () { if (map) map.easeTo({ bearing: 0, duration: 500 }); });
   bind("btnFollow", "onclick", function () { follow = !follow; el("btnFollow").classList.toggle("on", follow); });
   bind("btn3d", "onclick", function () { use3d = !use3d; el("btn3d").classList.toggle("on", use3d); if (map) map.easeTo({ pitch: use3d ? cfg.pitch : 0, duration: 600 }); });
