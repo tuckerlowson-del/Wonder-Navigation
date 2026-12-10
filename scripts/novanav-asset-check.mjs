@@ -10,12 +10,15 @@ const read = (path) => readFile(resolve(root, path), "utf8");
 
 const html = await read("android/app/src/main/assets/www/index.html");
 const provider = await read("android/app/src/main/assets/www/wn-map-provider.js");
+const guidance = await read("android/app/src/main/assets/www/wn-guidance.js");
 const app = await read("android/app/src/main/assets/www/app.js");
 const gradle = await read("android/app/build.gradle.kts");
 
 const providerAt = html.indexOf("wn-map-provider.js");
+const guidanceAt = html.indexOf("wn-guidance.js");
 const appAt = html.indexOf("app.js");
-assert(providerAt >= 0 && appAt > providerAt, "The central map provider must load before app.js.");
+assert(providerAt >= 0 && guidanceAt > providerAt && appAt > guidanceAt, "Map provider and guidance helpers must load before app.js.");
+assert(guidance.includes("normalizeManeuver") && guidance.includes("distanceToManeuverMeters"), "The guidance helper must expose maneuver and route-distance logic.");
 for (const legacy of ["wn-patch.js", "wn-map-boot.js", "wn-force-osm.js", "wn-app-fix.js"]) {
   assert(!html.includes(legacy), `Legacy competing map bootstrap ${legacy} must not be loaded.`);
 }
@@ -37,6 +40,7 @@ const forbidden = /https?:\/\/[^\s"'\x60]*(?:basemaps\.cartocdn\.com|maptiler\.c
 const activeFiles = [
   "android/app/src/main/assets/www/index.html",
   "android/app/src/main/assets/www/app.js",
+  "android/app/src/main/assets/www/wn-guidance.js",
   "android/app/src/main/assets/www/wn-map-provider.js",
   "android/app/src/main/assets/www/wn-search-fix.js",
   "android/app/src/main/assets/www/wn-nav-seq.js",
