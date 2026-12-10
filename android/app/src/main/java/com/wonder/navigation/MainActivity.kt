@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var progress: ProgressBar
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
+    private var locationPermissionRequestInFlight = false
+    private var locationPermissionDeniedThisSession = false
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var activeDownloadId = -1L
@@ -82,11 +84,20 @@ class MainActivity : ComponentActivity() {
     private val locationPermission = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { results ->
-        val granted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        pendingGeoCallback?.invoke(pendingGeoOrigin, granted, false)
+        locationPermissionRequestInFlight = false
+        val granted = hasLocationPermission()
+        locationPermissionDeniedThisSession = !granted
+        val origin = pendingGeoOrigin
+        val callback = pendingGeoCallback
         pendingGeoCallback = null
         pendingGeoOrigin = null
+        if (origin != null && callback != null) callback.invoke(origin, granted, false)
+        if (this@MainActivity::webView.isInitialized) {
+            webView.evaluateJavascript(
+                "window.onNativeLocationPermissionResult && window.onNativeLocationPermissionResult($granted)",
+                null,
+            )
+        }
     }
 
     private val downloadReceiver = object : BroadcastReceiver() {
@@ -183,9 +194,11 @@ class MainActivity : ComponentActivity() {
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
-                val granted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                if (granted) callback?.invoke(origin, true, false) else {
+                if (hasLocationPermission()) {
+                    callback?.invoke(origin, true, false)
+                } else if (locationPermissionDeniedThisSession) {
+                    callback?.invoke(origin, false, false)
+                } else {
                     pendingGeoOrigin = origin
                     pendingGeoCallback = callback
                     ensureLocationPermission()
@@ -212,6 +225,10 @@ class MainActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, downloadReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         receiverRegistered = true
 
+        // Ask for foreground location access as the navigation app opens, rather than
+        // waiting for the WebView map to finish initializing before showing Android's prompt.
+        if (!hasLocationPermission()) ensureLocationPermission()
+
         val remote = BuildConfig.SERVER_URL.trim()
         val useRemote = remote.startsWith("https://") && !remote.contains("example.invalid") && remote != "https://"
         if (useRemote) webView.loadUrl(remote) else webView.loadUrl("https://appassets.androidplatform.net/www/index.html")
@@ -228,14 +245,34 @@ class MainActivity : ComponentActivity() {
         if (female != null) engine.voice = female
     }
 
-    private fun ensureLocationPermission() {
+    private fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun ensureLocationPermission(userInitiated: Boolean = false) {
+        if (hasLocationPermission() || locationPermissionRequestInFlight) return
+        if (userInitiated) locationPermissionDeniedThisSession = false
+        if (locationPermissionDeniedThisSession && !userInitiated) return
+
         val need = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-        if (need.isNotEmpty()) locationPermission.launch(need.toTypedArray())
+        if (need.isEmpty()) return
+
+        locationPermissionRequestInFlight = true
+        try {
+            locationPermission.launch(need.toTypedArray())
+        } catch (error: Exception) {
+            locationPermissionRequestInFlight = false
+            android.util.Log.e("NovaNav", "Could not request location permission", error)
+        }
     }
 
     private inner class WonderBridge {
         @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun requestLocationPermission() {
+            if (!isTrustedLocalPage()) return
+            runOnUiThread { ensureLocationPermission(userInitiated = true) }
+        }
         @JavascriptInterface fun getTtsVoices(): String {
             if (!isTrustedLocalPage()) return "[]"
             val voices = tts?.voices.orEmpty().filter { it.locale.language == "en" }
