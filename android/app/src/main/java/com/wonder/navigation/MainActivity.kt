@@ -49,8 +49,8 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
-    private var pendingGeoOrigin: String? = null
-    private var pendingGeoCallback: GeolocationPermissions.Callback? = null
+    private val pendingGeolocationPrompts = mutableListOf<Pair<String, GeolocationPermissions.Callback>>()
+    private var locationPermissionRequestInFlight = false
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var activeDownloadId = -1L
@@ -81,12 +81,11 @@ class MainActivity : ComponentActivity() {
 
     private val locationPermission = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { results ->
-        val granted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        pendingGeoCallback?.invoke(pendingGeoOrigin, granted, false)
-        pendingGeoCallback = null
-        pendingGeoOrigin = null
+    ) {
+        locationPermissionRequestInFlight = false
+        val granted = hasLocationPermission()
+        completePendingGeolocationPrompt(granted)
+        notifyPageLocationPermission(granted)
     }
 
     private val downloadReceiver = object : BroadcastReceiver() {
@@ -186,8 +185,7 @@ class MainActivity : ComponentActivity() {
                 val granted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                     ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 if (granted) callback?.invoke(origin, true, false) else {
-                    pendingGeoOrigin = origin
-                    pendingGeoCallback = callback
+                    if (origin != null && callback != null) pendingGeolocationPrompts.add(origin to callback)
                     ensureLocationPermission()
                 }
             }
@@ -201,6 +199,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun onPageFinished(view: WebView?, url: String?) {
                 trustedLocalPage = url?.startsWith("https://appassets.androidplatform.net/") == true
+                if (!locationPermissionRequestInFlight) notifyPageLocationPermission(hasLocationPermission())
                 if (intent?.action == "com.wonder.navigation.OPEN_UPDATES" && trustedLocalPage) {
                     view?.postDelayed({ view.evaluateJavascript("window.openUpdateSheet && window.openUpdateSheet()", null) }, 500)
                 }
@@ -219,6 +218,20 @@ class MainActivity : ComponentActivity() {
 
     private fun isTrustedLocalPage(): Boolean = trustedLocalPage
 
+    private fun notifyPageLocationPermission(granted: Boolean) {
+        if (!this::webView.isInitialized || !isTrustedLocalPage()) return
+        webView.evaluateJavascript(
+            "window.onNativeLocationPermissionResult && window.onNativeLocationPermissionResult($granted)",
+            null,
+        )
+    }
+
+    private fun completePendingGeolocationPrompt(granted: Boolean) {
+        val prompts = pendingGeolocationPrompts.toList()
+        pendingGeolocationPrompts.clear()
+        prompts.forEach { (origin, callback) -> callback.invoke(origin, granted, false) }
+    }
+
     private fun chooseFemaleVoice() {
         val engine = tts ?: return
         val voices = engine.voices.orEmpty().filter { it.locale.language == "en" }
@@ -228,14 +241,35 @@ class MainActivity : ComponentActivity() {
         if (female != null) engine.voice = female
     }
 
+    private fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
     private fun ensureLocationPermission() {
+        if (hasLocationPermission() || locationPermissionRequestInFlight) return
         val need = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-        if (need.isNotEmpty()) locationPermission.launch(need.toTypedArray())
+        if (need.isEmpty()) return
+        locationPermissionRequestInFlight = true
+        try {
+            locationPermission.launch(need.toTypedArray())
+        } catch (error: Exception) {
+            locationPermissionRequestInFlight = false
+            android.util.Log.e("NovaNav", "Could not request location permission", error)
+            completePendingGeolocationPrompt(false)
+            notifyPageLocationPermission(false)
+        }
     }
 
     private inner class WonderBridge {
         @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun requestLocationPermission() {
+            if (!isTrustedLocalPage()) return
+            runOnUiThread {
+                if (hasLocationPermission()) notifyPageLocationPermission(true)
+                else ensureLocationPermission()
+            }
+        }
         @JavascriptInterface fun getTtsVoices(): String {
             if (!isTrustedLocalPage()) return "[]"
             val voices = tts?.voices.orEmpty().filter { it.locale.language == "en" }
@@ -384,6 +418,7 @@ class MainActivity : ComponentActivity() {
             pendingInstallAfterPermission = false
             installDownloadedApk()
         }
+        if (!locationPermissionRequestInFlight) notifyPageLocationPermission(hasLocationPermission())
     }
 
     override fun onNewIntent(intent: Intent) {
