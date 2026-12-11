@@ -51,6 +51,7 @@
   function bind(id, event, fn) { var n = el(id); if (n) n[event] = fn; }
   const status = (m) => { const s = el("status"); if (s) s.textContent = m || ""; };
   let map, marker, follow = true, use3d = true, fix = null, session = null, lastSpoken = "", animId = 0, currentDetail = null, audioCtx = null, lastSfxAt = 0;
+  let locationWatchId = null;
   let userCountry = null;
   let countryLookupPromise = null;
   let detailImageToken = 0;
@@ -1150,6 +1151,38 @@
   function hideMapLoading() {
     var ml = el("map-loading"); if (ml) ml.classList.add("hide");
   }
+  function handleLocationPosition(p) {
+    var c = p && p.coords;
+    if (!c) return;
+    if (Number.isFinite(c.accuracy) && c.accuracy <= 60) status("");
+    else status("Waiting for an accurate GPS fix. Check precise location is enabled.");
+    onFix(c.longitude, c.latitude, c.accuracy, c.heading, c.speed);
+    // Use only valid, accurate device fixes for location-derived services.
+    if (!window._revDone && Number.isFinite(c.longitude) && Number.isFinite(c.latitude) &&
+        Math.abs(c.longitude) <= 180 && Math.abs(c.latitude) <= 90 &&
+        Number.isFinite(c.accuracy) && c.accuracy <= 60) {
+      window._revDone = true;
+      countryLookupPromise = reverse(c.longitude, c.latitude);
+      countryLookupPromise.then(function (n) { if (n) { var pl = el("place"); if (pl) pl.textContent = n.split(",")[0]; } });
+      weather(c.latitude, c.longitude);
+    }
+  }
+  function handleLocationError(error) {
+    if (error && error.code === 1) status("Location permission is needed. Allow location, then tap the location button to retry.");
+    else status("Enable location for navigation");
+  }
+  function startLocationWatch() {
+    if (!navigator.geolocation) { status("Location services are unavailable"); return; }
+    if (locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
+    locationWatchId = null;
+    // One fresh watch avoids overlapping WebView permission prompts.
+    locationWatchId = navigator.geolocation.watchPosition(handleLocationPosition, handleLocationError,
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  }
+  window.onNativeLocationPermissionResult = function (granted) {
+    if (granted) startLocationWatch();
+    else status("Enable location for navigation");
+  };
   function initMap() {
     if (typeof maplibregl === "undefined") { status("Map library missing"); return; }
     map = new maplibregl.Map({
@@ -1191,27 +1224,7 @@
         status("Map tiles are not responding. Check your internet connection and retry.");
       }
     }, 15000);
-    if (navigator.geolocation) {
-      function handlePosition(p) {
-        var c = p && p.coords;
-        if (!c) return;
-        onFix(c.longitude, c.latitude, c.accuracy, c.heading, c.speed);
-        // Use only valid, accurate device fixes for location-derived services.
-        if (!window._revDone && Number.isFinite(c.longitude) && Number.isFinite(c.latitude) &&
-            Math.abs(c.longitude) <= 180 && Math.abs(c.latitude) <= 90 &&
-            Number.isFinite(c.accuracy) && c.accuracy <= 60) {
-          window._revDone = true;
-          countryLookupPromise = reverse(c.longitude, c.latitude);
-          countryLookupPromise.then(function (n) { if (n) { var pl = el("place"); if (pl) pl.textContent = n.split(",")[0]; } });
-          weather(c.latitude, c.longitude);
-        }
-      }
-      // Ask for a fresh fix immediately; keep watching for improved/moving fixes.
-      navigator.geolocation.getCurrentPosition(handlePosition, function () {},
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 });
-      navigator.geolocation.watchPosition(handlePosition, function () { status("Enable location for navigation"); },
-        { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 });
-    }
+    startLocationWatch();
   }
   bind("form", "onsubmit", function (e) { e.preventDefault(); search(el("q").value); });
   bind("btnClear", "onclick", function () { el("q").value = ""; el("hits").classList.remove("show"); });
@@ -1293,7 +1306,15 @@
     if (fix) setPuck(fix.lng, fix.lat, fix.heading);
     el("settings").classList.remove("show");
   });
-  bind("btnLocate", "onclick", function () { if (fix && map) map.flyTo({ center: [fix.lng, fix.lat], zoom: 16, duration: 800 }); else status("Waiting for GPS location permission…"); });
+  bind("btnLocate", "onclick", function () {
+    if (fix && map) { map.flyTo({ center: [fix.lng, fix.lat], zoom: 16, duration: 800 }); return; }
+    if (window.WonderNative && typeof window.WonderNative.requestLocationPermission === "function") {
+      window.WonderNative.requestLocationPermission();
+    } else {
+      startLocationWatch();
+    }
+    status("Waiting for GPS location permission…");
+  });
   bind("btnNorth", "onclick", function () { if (map) map.easeTo({ bearing: 0, duration: 500 }); });
   bind("btnFollow", "onclick", function () { follow = !follow; el("btnFollow").classList.toggle("on", follow); });
   bind("btn3d", "onclick", function () { use3d = !use3d; el("btn3d").classList.toggle("on", use3d); if (map) map.easeTo({ pitch: use3d ? cfg.pitch : 0, duration: 600 }); });
