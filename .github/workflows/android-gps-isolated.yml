@@ -45,17 +45,16 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" || \
-            "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Assemble isolated debug APK
         working-directory: android
         run: |
           set -euo pipefail
-          gradle assembleDebug \
-            -PappIdSuffix=.test \
-            -PdevBuildVersion=1.5.35 \
-            -PdevBuildCode="${{ github.run_number }}" \
+          gradle assembleDebug \\
+            -PappIdSuffix=.test \\
+            -PdevBuildVersion=1.5.35 \\
+            -PdevBuildCode="${{ github.run_number }}" \\
             --no-daemon --stacktrace
 
       - name: Verify package identity and APK signature
@@ -63,7 +62,7 @@ jobs:
           set -euo pipefail
           APK=$(find android/app/build/outputs/apk/debug -maxdepth 1 -name "*.apk" -print -quit)
           test -n "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "name=\047com.wonder.navigation.test\047"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "com.wonder.navigation.test"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p dist
           cp "$APK" dist/NovaNav-GPS-Isolated-Test.apk
