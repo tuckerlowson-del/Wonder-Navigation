@@ -1,0 +1,76 @@
+name: Build isolated NovaNav GPS permission test APK
+
+on:
+  push:
+    branches: [test/android-gps-permission-isolated]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Assemble isolated debug APK
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Set up Node.js for bundled map engine
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked web dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Bundle MapLibre into Android assets
+        run: node scripts/prepare-android-webview.mjs
+      - name: Ensure Android platform
+        run: |
+          set -euo pipefail
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Assemble isolated debug APK
+        working-directory: android
+        run: |
+          set -euo pipefail
+          gradle assembleDebug -PappIdSuffix=.test -PdevBuildVersion="$(cat ../VERSION)" -PdevBuildCode="${{ github.run_number }}" --no-daemon --stacktrace
+      - name: Verify isolated package and signature
+        run: |
+          set -euo pipefail
+          APK=$(find android/app/build/outputs/apk/debug -maxdepth 1 -name "*.apk" -print -quit)
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "com.wonder.navigation.test"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" dist/NovaNav-GPS-Permission-Isolated-Test.apk
+          sha256sum dist/NovaNav-GPS-Permission-Isolated-Test.apk | tee dist/SHA256SUMS.txt
+      - name: Summarize test scope
+        run: |
+          {
+            echo "## NovaNav isolated GPS permission test APK"
+            echo
+            echo "- Application ID: com.wonder.navigation.test; the installed com.wonder.navigation app stays separate."
+            echo "- Debug build only; not a release or store APK."
+            echo "- Includes PR #2 changes and permission-resume commit 1b6c653."
+            echo "- GPS and runtime permission behavior still require physical-phone testing."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NovaNav-GPS-Permission-Isolated-Test-${{ github.run_number }}
+          path: |
+            dist/NovaNav-GPS-Permission-Isolated-Test.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
