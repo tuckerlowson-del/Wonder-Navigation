@@ -34,6 +34,33 @@
     window.__WN_OSM_DARK = STYLE;
     window.__WN_OPEN_DARK = STYLE;
 
+    // Keep the API credit beside the weather value even when app.js rewrites its text.
+    function addWeatherCredit() {
+      var w = document.getElementById("weather");
+      if (!w || !w.textContent.trim() || w.querySelector("[data-wn-weather-credit]")) return;
+      var a = document.createElement("a");
+      a.href = "https://open-meteo.com/";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "Weather data by Open-Meteo.com";
+      a.setAttribute("data-wn-weather-credit", "true");
+      w.appendChild(document.createTextNode(" · "));
+      w.appendChild(a);
+    }
+    function watchWeatherCredit() {
+      var w = document.getElementById("weather");
+      if (!w) { setTimeout(watchWeatherCredit, 250); return; }
+      if (typeof MutationObserver !== "undefined") {
+        new MutationObserver(addWeatherCredit).observe(w, { childList: true, subtree: true });
+      }
+      addWeatherCredit();
+    }
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", watchWeatherCredit, { once: true });
+    } else {
+      watchWeatherCredit();
+    }
+
     function hideLoading() {
       var ml = document.getElementById("map-loading");
       if (ml) {
