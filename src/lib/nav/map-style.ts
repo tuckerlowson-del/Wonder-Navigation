@@ -20,7 +20,7 @@ function satelliteStyle(): StyleDoc {
         tiles: [SATELLITE],
         tileSize: 256,
         maxzoom: 19,
-        attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+        attribution: '<a href="https://goto.arcgisonline.com/maps/World_Imagery" target="_blank" rel="noopener noreferrer">Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community</a>',
       },
     },
     layers: [{ id: "satellite", type: "raster", source: "satellite" }],
