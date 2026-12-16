@@ -12,7 +12,7 @@
             "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
           ],
           tileSize: 256,
-          attribution: "Tiles © Esri",
+          attribution: 'Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community (<a href="https://goto.arcgisonline.com/maps/World_Dark_Gray_Base" target="_blank" rel="noopener noreferrer">Esri Dark Gray basemap</a>)',
           maxzoom: 16
         },
         esri_ref: {
@@ -21,7 +21,6 @@
             "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
           ],
           tileSize: 256,
-          attribution: "Labels © Esri",
           maxzoom: 16
         }
       },
