@@ -734,7 +734,7 @@
         if (requestId !== searchRequestId) return;
         var before = list.length;
         mergePlaceResults(list, localResults);
-        if (fix && !wide) list = list.filter(function (item) { return placeDistance(item) <= 3000; });
+        if (fix &&!wide) list = list.filter(function (item) { return placeDistance(item) <= 3000; });
         if (list.length) {
           if (!before) { recents.unshift({ q: raw, at: Date.now() }); saveRecents(); }
           renderResults();
@@ -879,7 +879,7 @@
   function placeAddress(item) {
     if (item && typeof item.display_name === "string" && item.display_name) return item.display_name;
     if (item && typeof item.address === "string" && item.address) return item.address;
-    var address = item && item.address && typeof item.address === "object" ? item.address : {};
+    var address = item && item.address && typeof item.address === "object" ?item.address : {};
     return [address.house_number, address.road, address.suburb, address.city || address.town || address.village, address.state, address.postcode]
       .filter(Boolean).join(", ") || (item && Number.isFinite(+item.lat) ? Number(item.lat).toFixed(5) + ", " + Number(item.lng != null ? item.lng : item.lon).toFixed(5) : "Address unavailable");
   }
@@ -1337,8 +1337,7 @@
       var body = document.createElement("div");
       body.className = "timeline-copy";
       var heading = document.createElement("h3");
-      heading.textContent = title;
-      var detail = document.createElement("p");
+      heading.textContent = title;var detail = document.createElement("p");
       detail.textContent = road || (type === "arrive" ? "Destination" : "Follow the highlighted route");
       var distance = document.createElement("span");
       distance.className = "timeline-distance";
@@ -1745,12 +1744,15 @@
       var band = bands[b];
       if (dist <= band.max) {
         var sk = key + ":" + band.code;
-        if (!session._spoken[sk]) {
-          session._spoken[sk] = true;
+        if (!session._promptEffects) session._promptEffects = {};
+        if (window.NovaNavGuidance.claimVoicePrompt(session, sk, cfg.voiceOn)) {
           var instruction = isArrival ? "You have arrived at your destination." : maneuver.spokenText;
           var phrase = band.code === "now" || isArrival ? instruction :
             "In " + speechDistance(dist) + ", " + instruction.charAt(0).toLowerCase() + instruction.slice(1);
           speak(phrase, "nav:" + key + ":" + band.code);
+        }
+        if (!session._promptEffects[sk]) {
+          session._promptEffects[sk] = true;
           sfx(isArrival ? "arrive" : "turn");
         }
         break;
