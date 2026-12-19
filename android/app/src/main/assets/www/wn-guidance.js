@@ -16,8 +16,15 @@
     return "";
   }
 
-  function laneInstruction(step, targetDirection) {
-    if (!targetDirection || !step || !Array.isArray(step.intersections)) return "";
+  function canonicalLaneDirection(value) {
+    var normalized = word(value);
+    if (normalized === "u turn") normalized = "uturn";
+    return LANE_DIRECTIONS.indexOf(normalized) === -1 ? "" : normalized;
+  }
+
+  function laneInstruction(step, targetModifier) {
+    var target = canonicalLaneDirection(targetModifier);
+    if (!target || !step || !Array.isArray(step.intersections)) return "";
     // OSRM documents intersections[0] as the intersection for this step's maneuver.
     var intersection = step.intersections[0];
     if (!intersection || !Array.isArray(intersection.lanes) || intersection.lanes.length === 0) return "";
@@ -25,14 +32,22 @@
       var lane = intersection.lanes[i];
       if (!lane || lane.valid !== true || !Array.isArray(lane.indications)) continue;
       for (var j = 0; j < lane.indications.length; j++) {
-        var indication = word(lane.indications[j]);
-        if (LANE_DIRECTIONS.indexOf(indication) !== -1 && direction(indication) === targetDirection) {
-          var label = targetDirection === "uturn" ? "U-turn" : targetDirection;
+        var indication = canonicalLaneDirection(lane.indications[j]);
+        if (indication === target) {
+          var label = target === "uturn" ? "U-turn" : target;
           return "Lane guidance: follow a lane marked " + label;
         }
       }
     }
     return "";
+  }
+
+  function claimVoicePrompt(session, key, voiceEnabled) {
+    if (!voiceEnabled || !session || !key) return false;
+    if (!session._spoken) session._spoken = {};
+    if (session._spoken[key]) return false;
+    session._spoken[key] = true;
+    return true;
   }
 
   function distanceMeters(a, b) {
@@ -135,7 +150,7 @@
       base = "Continue on the highlighted route";
     }
 
-    var lane = laneInstruction(step, turnDirection);
+    var lane = laneInstruction(step, modifier);
     var icon = "↑";
     if (type === "fork" && branchVerified) icon = turnDirection === "left" ? "↖" : turnDirection === "right" ? "↗" : "↑";
     else if (["turn", "end of road", "off ramp", "on ramp"].indexOf(type) !== -1) icon = turnDirection === "left" ? "←" : turnDirection === "right" ? "→" : "↑";
@@ -229,6 +244,7 @@
   root.NovaNavGuidance = {
     normalizeManeuver: normalizeManeuver,
     promptBands: promptBands,
-    distanceToManeuverMeters: distanceToManeuverMeters
+    distanceToManeuverMeters: distanceToManeuverMeters,
+    claimVoicePrompt: claimVoicePrompt
   };
 })(globalThis);
