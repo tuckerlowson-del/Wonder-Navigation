@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import "../android/app/src/main/assets/www/wn-guidance.js";
 import test from "node:test";
 
-const { normalizeManeuver, promptBands, distanceToManeuverMeters } = globalThis.NovaNavGuidance;
+const { normalizeManeuver, promptBands, distanceToManeuverMeters, claimVoicePrompt } = globalThis.NovaNavGuidance;
 
 function fork(modifier = "left", overrides = {}) {
   const configs = {
@@ -33,13 +33,14 @@ test("fork prompts require route geometry, connected alternatives and matching s
   assert.equal(normalizeManeuver(wrongBearing).instruction, "At the fork, follow the highlighted route");
 });
 
-test("lane guidance uses only valid, matching indications at the maneuver intersection", () => {
+test("lane guidance uses only valid, exact indications at the maneuver intersection", () => {
   const step = {
     maneuver: { type: "turn", modifier: "left" },
     intersections: [{ lanes: [
       { valid: false, indications: ["left"] },
       { valid: true, indications: ["straight"] },
-      { valid: true, indications: ["slight_left"] }
+      { valid: true, indications: ["slight_left"] },
+      { valid: true, indications: ["left"] }
     ] }]
   };
   const result = normalizeManeuver(step);
@@ -48,7 +49,29 @@ test("lane guidance uses only valid, matching indications at the maneuver inters
 
   assert.equal(normalizeManeuver({ ...step, intersections: [{ lanes: [{ valid: "true", indications: ["left"] }] }] }).laneInstruction, "");
   assert.equal(normalizeManeuver({ ...step, intersections: [{ lanes: [{ valid: true, indications: ["right"] }] }] }).laneInstruction, "");
+  assert.equal(normalizeManeuver({ ...step, intersections: [{ lanes: [{ valid: true, indications: ["slight_left"] }] }] }).laneInstruction, "", "a slight-left lane must not be labelled ordinary left");
   assert.equal(normalizeManeuver({ ...step, intersections: [{ lanes: [{ valid: true, indications: ["left"] }] }, { lanes: [{ valid: true, indications: ["left"] }] }] }).laneInstruction, "Lane guidance: follow a lane marked left");
+  assert.equal(normalizeManeuver({ ...step, intersections: [{ lanes: [] }, { lanes: [{ valid: true, indications: ["left"] }] }] }).laneInstruction, "");
+});
+
+test("lane indications preserve slight, sharp, and U-turn labels", () => {
+  const makeStep = (modifier, indication) => ({
+    maneuver: { type: "turn", modifier },
+    intersections: [{ lanes: [{ valid: true, indications: [indication] }] }]
+  });
+  assert.equal(normalizeManeuver(makeStep("slight left", "slight_left")).laneInstruction, "Lane guidance: follow a lane marked slight left");
+  assert.equal(normalizeManeuver(makeStep("sharp right", "sharp_right")).laneInstruction, "Lane guidance: follow a lane marked sharp right");
+  assert.equal(normalizeManeuver(makeStep("left", "slight_left")).laneInstruction, "");
+  assert.equal(normalizeManeuver(makeStep("sharp left", "left")).laneInstruction, "");
+  assert.equal(normalizeManeuver(makeStep("uturn", "u_turn")).laneInstruction, "Lane guidance: follow a lane marked U-turn");
+});
+
+test("muted voice prompts remain eligible after unmuting", () => {
+  const session = {};
+  assert.equal(claimVoicePrompt(session, "turn:near", false), false);
+  assert.equal(session._spoken, undefined, "muting must not consume the prompt");
+  assert.equal(claimVoicePrompt(session, "turn:near", true), true);
+  assert.equal(claimVoicePrompt(session, "turn:near", true), false, "a delivered prompt is only claimed once");
 });
 
 test("ordinary maneuvers and exits use provider type/modifier without invented lane data", () => {
