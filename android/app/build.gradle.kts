@@ -44,11 +44,9 @@ android {
         }
         release {
             isMinifyEnabled = false
-            if (stableSigningReady) {
-                signingConfig = signingConfigs.getByName("wonderStable")
-            } else {
-                signingConfig = signingConfigs.getByName("debug")
-            }
+            // Never disguise a debug-key build as a release. Without the owner's stable key,
+            // release outputs remain unsigned and cannot replace an installed app.
+            if (stableSigningReady) signingConfig = signingConfigs.getByName("wonderStable")
         }
     }
 
