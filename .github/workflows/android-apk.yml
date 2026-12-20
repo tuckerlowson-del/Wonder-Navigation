@@ -84,6 +84,7 @@ jobs:
           sed -i -E "s/DEV BUILD v[0-9]+\.[0-9]+\.[0-9]+/DEV BUILD v${BUILD_VERSION}/g" android/app/src/main/assets/www/index.html
 
       - name: Prepare stable app signing (optional)
+        id: signing
         env:
           KEYSTORE_B64: ${{ secrets.WONDER_NAV_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.WONDER_NAV_KEYSTORE_PASSWORD }}
@@ -100,9 +101,16 @@ jobs:
               echo "WONDER_KEY_ALIAS=$KEY_ALIAS"
               echo "WONDER_KEY_PASSWORD=$KEY_PASSWORD"
             } >> "$GITHUB_ENV"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
             echo "Stable signing key configured."
           else
-            echo "::warning::Stable signing secrets are not configured; this build will use the temporary Android debug key and cannot be installed as an in-place update over differently signed builds."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No stable signing key: this run is an ephemeral debug-signed test build only; public Releases will not be changed."
+            {
+              echo "## APK signing"
+              echo "No stable signing keystore was configured. The Actions artifact is a one-off debug-signed test APK; public Releases were left unchanged."
+              echo "Do not uninstall an installed copy to bypass a signature mismatch. Local app data may be lost."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Assemble debug APK
@@ -116,7 +124,7 @@ jobs:
             --stacktrace
 
       - name: Build signed Play Store App Bundle
-        if: env.WONDER_KEYSTORE_FILE != ''
+        if: steps.signing.outputs.ready == 'true'
         working-directory: android
         run: |
           gradle bundleRelease \
@@ -127,7 +135,7 @@ jobs:
             --stacktrace
 
       - name: Upload Play Store App Bundle
-        if: env.WONDER_KEYSTORE_FILE != ''
+        if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Wonder-Navigation-Play-Store-AAB
@@ -154,8 +162,36 @@ jobs:
           retention-days: 14
           compression-level: 0
 
+      - name: Verify published signer continuity
+        id: signer
+        if: github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APK_SIGNER"
+          "$APK_SIGNER" verify --print-certs dist/Wonder-Navigation.apk > "$RUNNER_TEMP/new-signer.txt"
+          curl --fail --location --silent --show-error --retry 3 \
+            "https://github.com/${{ github.repository }}/releases/download/apk-latest/Wonder-Navigation.apk" \
+            --output "$RUNNER_TEMP/previous.apk"
+          "$APK_SIGNER" verify --print-certs "$RUNNER_TEMP/previous.apk" > "$RUNNER_TEMP/previous-signer.txt"
+          new_fingerprint="$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' "$RUNNER_TEMP/new-signer.txt" | sort -u)"
+          old_fingerprint="$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' "$RUNNER_TEMP/previous-signer.txt" | sort -u)"
+          if [ -z "$new_fingerprint" ] || [ -z "$old_fingerprint" ]; then
+            echo "::error::Could not read both APK signer fingerprints; refusing to publish."
+            exit 1
+          fi
+          if [ "$new_fingerprint" != "$old_fingerprint" ]; then
+            echo "::error::APK signer changed from $old_fingerprint to $new_fingerprint; refusing to replace the public APK. Preserve the existing signing key or plan a separate app migration."
+            exit 1
+          fi
+          echo "continuity=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "## APK signer continuity verified"
+            echo "The new APK matches the signer of the currently published APK: \\"$new_fingerprint\\"."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish APK on Releases (apk-latest)
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true' && steps.signer.outputs.continuity == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
@@ -176,9 +212,7 @@ jobs:
             - Community reports are not official alerts; SANRAL's developer API requires a separate key
             - Reports expire by type; missing map data is not fabricated
 
-            1. Uninstall the old app first
-            2. Install this APK
-            3. Allow Location when asked
+            Install over an existing copy only if the in-app updater and Android accept its signing key. If either reports a signature mismatch, stop; do not uninstall or clear app data to bypass it. Saved places and journeys are stored on-device. Export a backup from Settings → Privacy before any destructive recovery step.
 
             Map tiles, search, and routing need internet.
           files: dist/Wonder-Navigation.apk
@@ -190,7 +224,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish versioned APK (automatic DEV build)
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true' && steps.signer.outputs.continuity == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.build_version }}
