@@ -277,6 +277,33 @@ class MainActivity : ComponentActivity() {
 
     private inner class WonderBridge {
         @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun openStreetView(latitude: Double, longitude: Double): Boolean {
+            if (!isTrustedLocalPage() || !latitude.isFinite() || latitude !in -90.0..90.0 ||
+                !longitude.isFinite() || longitude !in -180.0..180.0) return false
+            runOnUiThread {
+                val lat = String.format(Locale.US, "%.6f", latitude)
+                val lng = String.format(Locale.US, "%.6f", longitude)
+                val appIntent = Intent(Intent.ACTION_VIEW, Uri.parse("google.streetview:cbll=$lat,$lng"))
+                    .setPackage("com.google.android.apps.maps")
+                val launchedInMaps = try {
+                    startActivity(appIntent)
+                    true
+                } catch (error: Exception) {
+                    android.util.Log.i("NovaNav", "Google Maps app unavailable; trying universal Maps URL", error)
+                    false
+                }
+                if (!launchedInMaps) {
+                    val universalUrl = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=$lat%2C$lng"
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(universalUrl)))
+                    } catch (error: Exception) {
+                        android.util.Log.e("NovaNav", "Could not open Street View", error)
+                        webView.evaluateJavascript("window.onStreetViewUnavailable && window.onStreetViewUnavailable()", null)
+                    }
+                }
+            }
+            return true
+        }
         @JavascriptInterface fun requestLocationPermission() {
             if (!isTrustedLocalPage()) return
             runOnUiThread { ensureLocationPermission(userInitiated = true) }

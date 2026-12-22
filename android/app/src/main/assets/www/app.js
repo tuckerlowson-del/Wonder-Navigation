@@ -870,6 +870,18 @@
       } catch (error) { console.warn("[NovaNav] Ignoring invalid place website", error); }
     }
     if (websiteButton) { websiteButton.hidden = !websiteUrl; websiteButton.dataset.url = websiteUrl; }
+    var rawPlaceLng = item.lon != null ? item.lon : item.lng, rawPlaceLat = item.lat;
+    var placeLng = Number(rawPlaceLng), placeLat = Number(rawPlaceLat);
+    var hasPlaceCoordinates = rawPlaceLat != null && rawPlaceLat !== "" && rawPlaceLng != null && rawPlaceLng !== "" &&
+      Number.isFinite(placeLat) && placeLat >= -90 && placeLat <= 90 &&
+      Number.isFinite(placeLng) && placeLng >= -180 && placeLng <= 180;
+    var streetViewButton = el("btnStreetView"), streetViewNote = el("streetViewNote");
+    if (streetViewButton) {
+      streetViewButton.hidden = !hasPlaceCoordinates;
+      streetViewButton.dataset.lat = hasPlaceCoordinates ? String(placeLat) : "";
+      streetViewButton.dataset.lng = hasPlaceCoordinates ? String(placeLng) : "";
+    }
+    if (streetViewNote) streetViewNote.hidden = !hasPlaceCoordinates;
     var facts = [
       tags.opening_hours ? ["Hours", tags.opening_hours] : null,
       tags.phone || tags["contact:phone"] ? ["Phone", tags.phone || tags["contact:phone"]] : null,
@@ -889,13 +901,24 @@
       reviewSection + '</div>';
     loadPlaceImage(item, token);
     el("detail").classList.add("show"); el("hits").classList.remove("show");
-    var lng = Number(item.lon != null ? item.lon : item.lng), lat = Number(item.lat);
-    if (map && Number.isFinite(lng) && Number.isFinite(lat)) {
-      map.flyTo({ center: [lng, lat], zoom: 16, pitch: use3d ? cfg.pitch : 0, duration: 1200 });
+    if (map && hasPlaceCoordinates) {
+      map.flyTo({ center: [placeLng, placeLat], zoom: 16, pitch: use3d ? cfg.pitch : 0, duration: 1200 });
       if (window._tmpMarker) window._tmpMarker.remove();
-      window._tmpMarker = new maplibregl.Marker({ color: cfg.accentColor }).setLngLat([lng, lat]).addTo(map);
+      window._tmpMarker = new maplibregl.Marker({ color: cfg.accentColor }).setLngLat([placeLng, placeLat]).addTo(map);
     }
   }
+  function openStreetViewAt(lat, lng) {
+    lat = Number(lat); lng = Number(lng);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) return;
+    var url = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" +
+      encodeURIComponent(lat.toFixed(6) + "," + lng.toFixed(6));
+    if (window.WonderNative && typeof window.WonderNative.openStreetView === "function") {
+      if (window.WonderNative.openStreetView(lat, lng)) { status("Opening Google Maps Street View; coverage varies"); return; }
+    }
+    status("Opening Google Maps Street View; coverage varies");
+    window.location.href = url;
+  }
+  window.onStreetViewUnavailable = function () { status("Could not open Google Maps on this device"); };
   function diagnosticSafeError(value) {
     return String(value || "none")
       .replace(/https?:\/\/[^\s]+/gi, "[external request]")
@@ -972,6 +995,10 @@
     if (!currentDetail || !fix) { status("Waiting for your location…"); return; }
     routeTo({ lng: +currentDetail.lon, lat: +currentDetail.lat, name: currentDetail.display_name });
     el("detail").classList.remove("show");
+  });
+  bind("btnStreetView", "onclick", function () {
+    var button = el("btnStreetView");
+    if (button) openStreetViewAt(button.dataset.lat, button.dataset.lng);
   });
   bind("btnRoutePlan", "onclick", openRouteStops);
   bind("btnCloseRouteStops", "onclick", function () { el("routeStopsSheet").hidden = true; });
