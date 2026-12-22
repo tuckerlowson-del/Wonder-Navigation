@@ -328,3 +328,14 @@ Provide:
 - User's priority is a reliable, accurate, polished app with working controls and correct local businesses—not a large list of decorative buttons.
 
 **End of handoff. Read every section before beginning implementation.**
+
+
+---
+
+# Street View research and interface follow-up — 19 December 2026
+
+- A narrow, optional place-detail action is implemented on `work/360-interface-refresh`. It appears only when the selected place has valid coordinates, opens the nearest available Google Street View panorama in Google Maps, and tells the user that coverage varies. It is an external handoff, **not** an embedded 360 map or guaranteed imagery.
+- The Android implementation uses Google's documented `google.streetview:cbll=lat,lng` intent and falls back to its documented cross-platform Maps panorama URL; it sends the selected place coordinates, not the device GPS position. No Maps SDK/API key or image copying is involved. Source: [Google Maps Intents for Android](https://developer.android.com/guide/components/google-maps-intents).
+- Mapillary is not a suitable NovaNav navigation-viewer option under the terms reviewed: its [Terms of Use §5](https://www.mapillary.com/terms) prohibit use with products or applications connected to real-time navigation or route guidance.
+- Panoramax is a plausible future open-imagery candidate, not a drop-in guarantee: its federated catalog has per-image `LO 2.0` or `CC-BY-SA 4.0` licensing, mandatory attribution, targeted-query and rate-limit rules, and variable contributor coverage. Verify each image's licence and attribution before any display; do not bulk-scan the catalog. Sources: [Panoramax terms](https://panoramax.fr/mentions-legales) and [federated catalog/API rules](https://explore.panoramax.fr/llms.txt).
+- The current change does not alter the operational basemap or reproduce provider imagery. Node JavaScript syntax checks, Android asset-integrity checks, and `git diff --check` pass locally. This sandbox has no npm, Java, Gradle, or Android SDK, so full CI/APK assembly and physical-device testing are still required. It is not release-ready.
